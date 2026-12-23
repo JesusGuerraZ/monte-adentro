@@ -1,0 +1,195 @@
+extends Control
+## Campaña en pantalla: diálogos, decisiones, campamento, resultados y final.
+const Camp = preload("res://scripts/camp.gd")
+const Story = preload("res://scripts/story.gd")
+const R = preload("res://scripts/rules.gd")
+const W = preload("res://scripts/widgets.gd")
+const Opts = preload("res://scripts/opts.gd")
+const NAMES := {"asalto": "Sgto. Rojas", "explosivos": "Slp. Cuero", "enfermera": "Cabo Mosquera", "tirador": "Cabo Ipia", "civil0": "Amparo Lucumí", "civil1": "Hermides Toro", "contador": "Contador"}
+var hud
+var body: Control
+var tab := 0
+signal next
+
+func _init(h) -> void: hud = h; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS
+
+func clear() -> void: for c in get_children(): remove_child(c); c.queue_free()
+func dim(a: float) -> void:
+	var r := ColorRect.new(); r.color = Color(W.INK, a); r.set_anchors_preset(PRESET_FULL_RECT); add_child(r); r.modulate.a = 0; create_tween().tween_property(r, "modulate:a", 1.0, 0.35)
+func label(t: String, size: int, c := W.PAPER, wrap := 0) -> Label:
+	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); if size > 22: l.add_theme_font_override("font", hud.bold)
+	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = wrap
+	return l
+func box(c := Color(W.INK, 0.9), border := W.GOLD, pad := 18) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", hud.style(c, border, 4, pad)); return p
+func who(k: String, id: String) -> String:
+	if k == "civil1" and id in ["esperanza", "escuela"]: return "Prof. Anselmo Díaz"
+	if k == "civil0" and id == "esperanza": return "Rosalba Quintero"
+	# si el soldado murió, habla otro de su clase
+	if Camp.d and Camp.single < 0 and k in ["asalto", "explosivos", "enfermera", "tirador"]:
+		for u in Camp.d.roster: if u.cls == k: return u.name
+	return NAMES.get(k, k)
+
+# ---------- avance por clic o tecla ----------
+func _input(e: InputEvent) -> void:
+	if not has_meta("wait") or hud.panel: return
+	if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE]):
+		get_viewport().set_input_as_handled()
+		if e is InputEventKey and e.keycode == KEY_ESCAPE: set_meta("skip", true)
+		next.emit()
+func _advance() -> void: set_meta("wait", true); await next; remove_meta("wait")
+
+func cards(lines: Array) -> void:                   # textos grandes sobre la escena
+	remove_meta("skip"); clear(); hud.bars(true); var l := label("", 34, W.PAPER, 900); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.set_anchors_preset(PRESET_CENTER); l.offset_left = -450; l.offset_right = 450; l.offset_top = 120; l.add_theme_constant_override("outline_size", 10); l.add_theme_color_override("font_outline_color", W.INK); add_child(l); _hint()
+	for t in lines:
+		l.text = t; l.modulate.a = 0; var tw := create_tween(); tw.tween_property(l, "modulate:a", 1.0, 0.8); tw.tween_interval(3.2); tw.tween_callback(func(): next.emit()); await _advance(); tw.kill()
+		if has_meta("skip"): break
+		var o := create_tween(); o.tween_property(l, "modulate:a", 0.0, 0.25); await o.finished
+	clear(); hud.bars(false)
+func _hint() -> void: var h := label("Clic para seguir   ·   Esc para saltar", 14, Color(W.PAPER, 0.6)); h.set_anchors_preset(PRESET_BOTTOM_RIGHT); h.offset_left = -280; h.offset_top = -44; add_child(h)
+
+func talk(lines: Array, id: String) -> void:
+	if lines.is_empty(): return
+	remove_meta("skip"); clear(); hud.bars(true)
+	var p := box(Color(W.INK, 0.93), W.GOLD, 0); p.set_anchors_preset(PRESET_CENTER_BOTTOM); p.offset_left = -470; p.offset_right = 470; p.offset_top = -286; p.offset_bottom = -106; add_child(p); _hint()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); p.add_child(h); var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(210, 176); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
+	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 8); h.add_child(v); var n := label("", 24, W.GOLD); v.add_child(n); var t := label("", 23, W.PAPER, 650); t.add_theme_font_override("font", hud.font); v.add_child(t)
+	for q in lines:
+		pic.texture = hud.portraits.get(q[0]); n.text = who(q[0], id); t.text = q[1]; t.visible_ratio = 0; h.modulate.a = 0.2; hud.main.sfx.hit("ui", -12, 0.7)
+		var tw := create_tween(); tw.tween_property(h, "modulate:a", 1.0, 0.15); tw.parallel().tween_property(t, "visible_ratio", 1.0, q[1].length() * 0.018)
+		await _advance()
+		if tw.is_running() and not has_meta("skip"): tw.kill(); h.modulate.a = 1; t.visible_ratio = 1; await _advance()
+		if has_meta("skip"): break
+	clear(); hud.bars(false)
+
+func decide() -> void:
+	var c := Story.choice(Camp.d); clear(); hud.bars(true); dim(0.55); var v := VBoxContainer.new(); v.set_anchors_preset(PRESET_CENTER); v.offset_left = -400; v.offset_right = 400; v.offset_top = -230; v.offset_bottom = 230; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 16); add_child(v)
+	v.add_child(label(c.who, 20, W.GOLD)); v.add_child(label(c.txt, 30, W.PAPER, 800)); var sp := Control.new(); sp.custom_minimum_size.y = 14; v.add_child(sp); var got := [-1]
+	for i in c.opts.size():
+		var b: Button = hud.btn(Button.new(), "%s\n%s" % [c.opts[i].t, c.opts[i].note], 20); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 84; b.pressed.connect(func(): got[0] = i; next.emit()); v.add_child(b)
+	while got[0] < 0: await next
+	Camp.choose(got[0]); hud.main.sfx.hit("sting" if c.opts[got[0]].get("legit", 0) < -10 else "ok"); clear(); hud.bars(false)
+
+# ---------- resultados ----------
+func results(win: bool, g, notes: Array) -> void:
+	clear(); dim(0.8); var v := VBoxContainer.new(); v.set_anchors_preset(PRESET_CENTER); v.offset_left = -380; v.offset_right = 380; v.offset_top = -350; v.offset_bottom = 350; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 9); add_child(v)
+	v.add_child(label(g.m.name, 21, W.GOLD)); v.add_child(label("Misión cumplida" if win else "Misión fallida", 60, W.PAPER if win else W.RED))
+	if not win: v.add_child(label(g.why, 22, W.PAPER, 700))
+	var n := func(f: Callable) -> int: return g.units.filter(f).size()
+	var civ: int = n.call(func(u): return u.side == "civ"); var safe: int = n.call(func(u): return u.side == "civ" and (u.state == "evac" or u.npc and u.state == "ok")); var lost: int = n.call(func(u): return u.side == "mil" and u.state == "dead"); var cap: int = n.call(func(u): return u.state == "captured")
+	var rows := [["Se entregaron", str(cap), W.GREEN if cap else W.PAPER], ["Bajas propias", str(lost), W.RED if lost else W.GREEN], ["Turnos", str(g.turn), W.PAPER], ["Legitimidad", str(g.legit), W.GREEN if g.legit >= 50 else W.RED]]
+	if civ: rows.push_front(["Civiles a salvo", "%d de %d" % [safe, civ], W.GREEN if safe == civ else W.GOLD])
+	for i in rows.size():
+		var h := HBoxContainer.new(); var a := label(rows[i][0], 22); a.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(a); h.add_child(label(rows[i][1], 26, rows[i][2])); v.add_child(h); _pop(h, 0.4 + i * 0.13)
+	for i in notes.size(): var l := label(notes[i], 18, W.RED if "murió" in notes[i] else (W.GREEN if "asciende" in notes[i] or "+" in notes[i] else W.GOLD)); v.add_child(l); _pop(l, 1.1 + i * 0.16)
+	var sp := Control.new(); sp.custom_minimum_size.y = 10; v.add_child(sp); var m = hud.main
+	if win: hud._menu(v, [["Continuar", func(): m.after_win()]])
+	else: hud._menu(v, [["Reintentar misión", func(): m.go("deploy")], ["Volver al campamento" if Camp.single < 0 else "Menú principal", func(): m.go("hub" if Camp.single < 0 else "title")]])
+func _pop(c: Control, d: float) -> void: c.modulate.a = 0; var tw := create_tween(); tw.tween_interval(d); tw.tween_property(c, "modulate:a", 1.0, 0.25)
+
+func ending() -> void:
+	clear(); hud.main.sfx.music("final"); await cards(Story.ending(Camp.d)); clear(); dim(0.85); var v := VBoxContainer.new(); v.set_anchors_preset(PRESET_CENTER); v.offset_left = -360; v.offset_right = 360; v.offset_top = -260; v.offset_bottom = 260; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); add_child(v)
+	v.add_child(label("Fin del Acto I", 21, W.GOLD)); v.add_child(label(Story.ending_name(Camp.d), 60)); v.add_child(label("Civiles a salvo: %d. Enemigos que se entregaron: %d. %s\n\nLa legitimidad terminó en %d. Otras decisiones llevan a otros finales." % [Camp.d.saved, Camp.d.captured, "Toda la escuadra volvió." if Camp.d.lost.is_empty() else "Soldados que no volvieron: %d." % Camp.d.lost.size(), Camp.d.legit], 21, W.PAPER, 700))
+	hud._menu(v, [["Leer el archivo histórico", func(): hub(3)], ["Menú principal", func(): hud.main.go("title")]])
+
+# ---------- campamento ----------
+func hub(t := 0) -> void:
+	tab = t; clear(); dim(0.78); var d := Camp.d; hud.main.sfx.music("calma")
+	var top := HBoxContainer.new(); top.set_anchors_preset(PRESET_TOP_WIDE); top.offset_left = 60; top.offset_right = -60; top.offset_top = 34; top.offset_bottom = 96; top.add_theme_constant_override("separation", 10); add_child(top)
+	var names := ["Misión", "Escuadra", "Taller", "Archivo"]
+	for i in 4:
+		var b: Button = hud.btn(Button.new(), names[i] + ("  •" if i == 1 and d.roster.any(Camp.pending) else ""), 22); hud.btn_style(b, i == t); b.custom_minimum_size = Vector2(150, 52); b.pressed.connect(func(): hud.main.sfx.hit("ui"); hub(i)); top.add_child(b)
+	var sp := Control.new(); sp.size_flags_horizontal = SIZE_EXPAND_FILL; top.add_child(sp); top.add_child(_meter("Legitimidad", d.legit, "La confianza de la gente. Con 70 o más te avisan de las minas; con menos de 30, el enemigo te espera con más hombres.")); top.add_child(_meter("Suministros", d.sup, "Pagan las mejoras del taller. Se ganan al cumplir misiones y al capturar en vez de matar."))
+	var x: Button = hud.btn(Button.new(), "Menú", 18); x.pressed.connect(func(): hud.main.go("title")); top.add_child(x)
+	body = Control.new(); body.set_anchors_preset(PRESET_FULL_RECT); body.offset_left = 60; body.offset_right = -60; body.offset_top = 124; body.offset_bottom = -50; body.mouse_filter = MOUSE_FILTER_IGNORE; add_child(body)
+	[_mission, _squad, _shop, _memory][t].call(); body.modulate.a = 0; create_tween().tween_property(body, "modulate:a", 1.0, 0.2)
+func _meter(n: String, v: int, tip: String) -> Control:
+	var h := HBoxContainer.new(); h.tooltip_text = tip; h.mouse_filter = MOUSE_FILTER_STOP; h.add_theme_constant_override("separation", 8); h.custom_minimum_size.x = 170; h.add_child(label(n, 18, Color(W.PAPER, 0.75))); h.add_child(label(str(v), 30, (W.GREEN if v >= 50 else W.RED) if n == "Legitimidad" else W.GOLD)); return h
+func _at(c: Control, r: Rect2) -> Control: body.add_child(c); c.position = r.position; c.custom_minimum_size = r.size; c.size = r.size; return c
+
+func _mission() -> void:
+	var d := Camp.d; var m: Dictionary = R.Missions.LIST[d.mission]
+	_at(MapView.new(hud.bold, d.mission, d.done), Rect2(0, 0, 780, 706))
+	var p := box(); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); p.add_child(v); _at(p, Rect2(810, 0, 670, 706))
+	if d.done: v.add_child(label("El Acto I terminó", 40)); v.add_child(label("Gracias por jugar la beta. Puedes repetir cualquier misión desde el menú principal.", 21, W.PAPER, 620)); hud._menu(v, [["Ver el final otra vez", func(): ending()]]); return
+	v.add_child(label("%s · %s" % [m.place, m.when], 17, W.GOLD, 620)); v.add_child(label(m.name, 46)); v.add_child(label(m.goal, 22, W.PAPER, 620)); v.add_child(label("Enemigo: %s.   Pone a prueba: %s." % [m.foe, m.learn.to_lower()], 17, Color(W.PAPER, 0.7), 620))
+	if d.legit >= 70: v.add_child(label("La comunidad marcó algunas minas en el terreno.", 17, W.GREEN))
+	elif d.legit < 30: v.add_child(label("Nadie quiso hablar. El enemigo sabe que vienen.", 17, W.RED))
+	v.add_child(label("Quiénes van  ·  %d de 4" % d.picks.size(), 24)); var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
+	for u in d.roster:
+		var on: bool = d.picks.has(u.uid); var b := Pick.new(hud, u, on); b.pressed.connect(func():
+			if u.hurt > 0: hud.main.sfx.hit("no"); return
+			if on: d.picks.erase(u.uid)
+			elif d.picks.size() < 4: d.picks.append(u.uid)
+			else: hud.main.sfx.hit("no"); return
+			Camp.save(); hud.main.sfx.hit("ui"); hub(0)); gr.add_child(b)
+	var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
+	var go: Button = hud.btn(Button.new(), "Iniciar misión" if d.picks.size() else "Elige al menos un soldado", 26, true); go.custom_minimum_size.y = 64; go.disabled = d.picks.is_empty(); go.pressed.connect(func(): hud.main.deploy()); v.add_child(go)
+
+func _squad() -> void:
+	var sc := ScrollContainer.new(); _at(sc, Rect2(0, 0, 1480, 706)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 14); gr.add_theme_constant_override("v_separation", 14); sc.add_child(gr)
+	var order: Array = Camp.d.roster.duplicate(); order.sort_custom(func(a, b): return Camp.pending(a) and not Camp.pending(b))
+	for u in order:
+		var pe := Camp.pending(u); var p := box(Color(W.INK, 0.9), W.GOLD if pe else Color(W.PAPER, 0.25), 14); p.custom_minimum_size = Vector2(726, 196); gr.add_child(p); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); p.add_child(h)
+		var pic := TextureRect.new(); pic.texture = hud.portraits.get(u.skin); pic.custom_minimum_size = Vector2(150, 160); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
+		var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 5); h.add_child(v); v.add_child(label("%s  «%s»" % [u.name, u.nick], 25)); var t := Camp.tier(u)
+		var nx := "" if t > 2 else "  ·  siguiente ascenso: %d de %d de experiencia" % [u.xp, Camp.XP[t]]; v.add_child(label("%s, %s%s" % [Camp.RANKS[t], hud.CLASS_NAMES[u.cls].to_lower(), nx], 18, W.GOLD))
+		if u.hurt: v.add_child(label("En la enfermería. Vuelve después de la próxima misión.", 18, W.RED))
+		for k in u.perks: v.add_child(label("%s: %s" % [R.PERKS[k][2], R.PERKS[k][3]], 18, W.GREEN, 520))
+		if pe:
+			v.add_child(label("Elige una mejora:", 17)); var o := HBoxContainer.new(); o.add_theme_constant_override("separation", 8); v.add_child(o)
+			for k in Camp.options(u): var b: Button = hud.btn(Button.new(), "%s\n%s" % [R.PERKS[k][2], R.PERKS[k][3]], 17, true); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(240, 74); b.pressed.connect(func(): u.perks.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(1)); o.add_child(b)
+		elif u.perks.is_empty(): v.add_child(label("La experiencia se gana cumpliendo misiones y capturando enemigos. Matar no da nada.", 17, Color(W.PAPER, 0.65), 520))
+
+func _shop() -> void:
+	var i := 0
+	for k in Camp.UPG:
+		var q: Array = Camp.UPG[k]; var own: bool = Camp.d.upg.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.GOLD); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); _at(p, Rect2((i % 2) * 750, (i / 2) * 230, 730, 210)); i += 1
+		v.add_child(label(q[0], 32)); v.add_child(label(q[1], 21, W.PAPER, 680)); var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
+		var b: Button = hud.btn(Button.new(), "Instalado" if own else ("Conseguir por %d suministros" % q[2] if Camp.d.sup >= q[2] else "Faltan %d suministros" % (q[2] - Camp.d.sup)), 20, not own and Camp.d.sup >= q[2]); b.custom_minimum_size.y = 50; b.disabled = own or Camp.d.sup < q[2]
+		b.pressed.connect(func(): Camp.d.sup -= q[2]; Camp.d.upg.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(2)); v.add_child(b)
+
+func _memory() -> void:
+	var sc := ScrollContainer.new(); _at(sc, Rect2(0, 0, 1480, 706)); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 16); v.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(v); var n := Story.unlocked(Camp.d)
+	for i in Story.MEMORIA.size():
+		if i >= n: v.add_child(label("%d páginas más se abren al avanzar en la campaña." % (Story.MEMORIA.size() - n), 19, Color(W.PAPER, 0.6))); break
+		var q: Array = Story.MEMORIA[i]; var p := box(Color("1d1a14", 0.95), Color("a98f5a"), 22); p.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_child(p); var w := VBoxContainer.new(); w.add_theme_constant_override("separation", 6); p.add_child(w); w.add_child(label(q[0], 28)); var t := label(q[1], 21, Color("e4dcc4"), 1100); w.add_child(t)
+		if q[2]: w.add_child(label("Fuente: " + q[2], 17, Color("a98f5a"), 1100))
+
+class Pick extends Button:
+	func _init(hud, u: Dictionary, on: bool) -> void:
+		hud.btn(self, "", 15); hud.btn_style(self, false); custom_minimum_size = Vector2(202, 92); tooltip_text = "%s, %s" % [u.name, hud.CLASS_NAMES[u.cls].to_lower()]
+		draw.connect(func():
+			var tx: Texture2D = hud.portraits.get(u.skin); var a := 0.4 if u.hurt else (1.0 if on else 0.6)
+			if tx: draw_texture_rect_region(tx, Rect2(4, 4, 76, 84), Rect2(50, 20, 200, 221), Color(1, 1, 1, a))
+			draw_string(hud.bold, Vector2(90, 32), u.nick, HORIZONTAL_ALIGNMENT_LEFT, 108, 20, Color(W.PAPER, a)); draw_string(hud.font, Vector2(90, 54), hud.CLASS_NAMES[u.cls].get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, Color(W.PAPER, a * 0.8))
+			draw_string(hud.font, Vector2(90, 76), "Herido" if u.hurt else ("Va" if on else "En la base"), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, W.RED if u.hurt else (W.GREEN if on else Color(W.PAPER, 0.5)))
+			if on: draw_rect(Rect2(0, 0, 202, 92), W.GOLD, false, 3))
+
+class MapView extends Control:
+	## Mapa de la provincia dibujado a mano: curvas de nivel, río, caminos y misiones.
+	const P := [Vector2(210, 520), Vector2(330, 390), Vector2(470, 500), Vector2(630, 380), Vector2(500, 200), Vector2(300, 170)]
+	var f: Font; var cur: int; var done: bool; var t := 0.0; var nz := FastNoiseLite.new(); var lines: Array = []
+	func _init(font: Font, c: int, dn: bool) -> void:
+		f = font; cur = c; done = dn; nz.seed = 12; nz.frequency = 0.0042; clip_contents = true
+		for k in 9:                                  # curvas de nivel: cruces por celda
+			var lv := -0.42 + k * 0.1; var st := 13
+			for y in range(0, 706, st): for x in range(0, 780, st):
+				var a := nz.get_noise_2d(x, y) - lv; var b := nz.get_noise_2d(x + st, y) - lv; var c2 := nz.get_noise_2d(x + st, y + st) - lv; var d := nz.get_noise_2d(x, y + st) - lv; var q := []
+				if a * b < 0: q.append(Vector2(x + st * a / (a - b), y))
+				if b * c2 < 0: q.append(Vector2(x + st, y + st * b / (b - c2)))
+				if c2 * d < 0: q.append(Vector2(x + st * d / (d - c2), y + st))
+				if d * a < 0: q.append(Vector2(x, y + st * a / (a - d)))
+				if q.size() >= 2: lines.append(q[0]); lines.append(q[1])
+	func _process(dt: float) -> void: t += dt; queue_redraw()
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("d8c9a0")); draw_multiline(PackedVector2Array(lines), Color("9a7f4e", 0.45), 1.2)
+		var riv := PackedVector2Array(); for i in 40: riv.append(Vector2(i * 20.5, 610 - i * 13 + sin(i * 0.55) * 34)); 
+		draw_polyline(riv, Color("5f8fa0"), 9, true); draw_polyline(riv, Color("8fb7c0"), 4, true)
+		for i in 5: draw_dashed_line(P[i], P[i + 1], Color("6b2f1e", 0.9 if i < cur else 0.35), 3, 9)
+		draw_string(f, Vector2(28, 52), "Provincia de Alto Quimbayo", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("4a3a20")); draw_string(f, Vector2(28, 76), "Cordillera Central. Territorio ficticio.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7a6338"))
+		for i in 6:
+			var ok := i < cur or done; var now := i == cur and not done; var c := Color("3f6b34") if ok else (Color("a8321e") if now else Color("8d7a52"))
+			if now: draw_arc(P[i], 22 + fmod(t * 22, 26), 0, TAU, 40, Color(c, 1 - fmod(t * 22, 26) / 26), 3, true)
+			draw_circle(P[i], 17, Color("efe4c4"), true, -1, true); draw_circle(P[i], 13, c, true, -1, true)
+			if ok: draw_polyline(PackedVector2Array([P[i] + Vector2(-6, 0), P[i] + Vector2(-1, 5), P[i] + Vector2(7, -5)]), Color.WHITE, 3, true)
+			var n: String = R.Missions.LIST[i].name if i <= cur or done else "Sin información"; draw_string(f, P[i] + Vector2(-100, 40), n, HORIZONTAL_ALIGNMENT_CENTER, 200, 19 if now else 16, Color("33260f") if i <= cur or done else Color("7a6338"))
