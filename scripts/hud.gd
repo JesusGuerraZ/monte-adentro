@@ -155,6 +155,33 @@ func _menu(parent: Control, items: Array) -> VBoxContainer:
 func unload() -> void:
 	if loading: var tw0 := create_tween(); var l := loading; loading = null; tw0.tween_property(l, "modulate:a", 0.0, 0.7); tw0.tween_callback(l.queue_free)
 
+## Las licencias MIT y CC BY piden que el aviso viaje con el juego. Detalle y enlaces: CREDITOS.md.
+const CREDITS := """[b]Animación[/b]
+Captura de movimiento de Microsoft Rocketbox (MIT). Clips de la Universal Animation Library de Quaternius (CC0).
+
+[b]Armas[/b]
+"Assault Rifle" y "Sniper Rifle" de vinish.dev (vinish.dev/free-3d-models), CC BY 4.0 (creativecommons.org/licenses/by/4.0), modificados. Fusil de cerrojo de Poly Haven (CC0).
+
+[b]Personas y escenario[/b]
+MakeHuman, Grab3D y Poly Haven (CC0).
+
+[b]Sonido y música[/b]
+The Free Firearm Sound Library, Fantozzi, Owlish Media, Juhani Junkala, kyles, Clément_Baudet, felix.blume y otros autores de OpenGameArt y Freesound (CC0).
+
+[b]Motor[/b]
+Godot Engine (MIT), godotengine.org/license.
+
+[b]Aviso de Microsoft Rocketbox[/b]
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+
 func title_screen() -> void:
 	unload()
 	screen = _backdrop(); root.move_child(screen, 2)
@@ -162,11 +189,11 @@ func title_screen() -> void:
 	var t := Label.new(); t.text = "MONTE\nADENTRO"; t.add_theme_font_override("font", bold); t.add_theme_font_size_override("font_size", 112); t.add_theme_constant_override("line_spacing", -36); v.add_child(t)
 	var flag := HBoxContainer.new(); flag.add_theme_constant_override("separation", 0); v.add_child(flag)
 	for q in [["e8b923", 210], ["1f3f8f", 105], ["b3261e", 105]]: var r := ColorRect.new(); r.color = Color(q[0]); r.custom_minimum_size = Vector2(0, 6); flag.add_child(r); create_tween().tween_property(r, "custom_minimum_size:x", q[1], 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var d := rich(19, 500); d.text = "Acto I. Seis misiones en una provincia que todos se disputan. Beta 0.7"; v.add_child(d)
+	var d := rich(19, 500); d.text = "Acto I. Seis misiones en una provincia que todos se disputan. Beta 0.8"; v.add_child(d)
 	var it := []
 	if Camp.exists(): it.append(["Continuar campaña", func(): main.go("hub")])
 	it.append(["Nueva campaña", func(): if Camp.exists(): confirm_new() else: main.new_campaign()])
-	it.append_array([["Misiones sueltas", func(): show_panel("sueltas")], ["Cómo se juega", func(): show_panel("ayuda")], ["Opciones", func(): show_panel("opciones")], ["Salir", func(): get_tree().quit()]])
+	it.append_array([["Misiones sueltas", func(): show_panel("sueltas")], ["Cómo se juega", func(): show_panel("ayuda")], ["Opciones", func(): show_panel("opciones")], ["Créditos", func(): show_panel("creditos")], ["Salir", func(): get_tree().quit()]])
 	_menu(v, it)
 	var f := rich(14, 460); f.text = "[color=#a9a288]Obra de ficción. Las facciones y personas no representan a grupos ni individuos reales.[/color]"; v.add_child(f)
 
@@ -188,9 +215,11 @@ func show_panel(kind: String) -> void:
 	close_panel()
 	var p := PanelContainer.new(); panel = p; p.process_mode = Node.PROCESS_MODE_ALWAYS; p.add_theme_stylebox_override("panel", style(Color(INK, 0.95), GOLD, 4, 30)); p.set_anchors_preset(Control.PRESET_CENTER_RIGHT); p.offset_left = -760; p.offset_right = -90; p.offset_top = -372; p.offset_bottom = 372; root.add_child(p)
 	p.modulate.a = 0; var tw := create_tween(); tw.tween_property(p, "modulate:a", 1.0, 0.2); tw.parallel().tween_property(p, "position:x", p.position.x, 0.25).from(p.position.x + 70).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); p.add_child(v); var t := Label.new(); t.add_theme_font_override("font", bold); t.add_theme_font_size_override("font_size", 38); t.text = {"opciones": "Opciones", "ayuda": "Cómo se juega", "sueltas": "Misiones sueltas", "nueva": "¿Empezar de nuevo?"}[kind]; v.add_child(t)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); p.add_child(v); var t := Label.new(); t.add_theme_font_override("font", bold); t.add_theme_font_size_override("font_size", 38); t.text = {"opciones": "Opciones", "ayuda": "Cómo se juega", "sueltas": "Misiones sueltas", "nueva": "¿Empezar de nuevo?", "creditos": "Créditos"}[kind]; v.add_child(t)
 	if kind == "nueva":
 		var r := rich(20, 560); r.text = "Tu campaña guardada se reemplazará por una nueva."; v.add_child(r); var y := btn(Button.new(), "Empezar una campaña nueva", 20); y.custom_minimum_size.y = 56; y.pressed.connect(func(): main.new_campaign()); v.add_child(y)
+	elif kind == "creditos":
+		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc); var r := rich(16, 590); sc.add_child(r); r.text = CREDITS
 	elif kind == "sueltas":
 		var r := rich(17, 560); r.text = "Juega cualquier misión sin afectar tu campaña."; v.add_child(r)
 		for i in R.Missions.LIST.size(): var m: Dictionary = R.Missions.LIST[i]; var y := btn(Button.new(), "%d.  %s\n%s" % [i + 1, m.name, m.goal], 16); y.alignment = HORIZONTAL_ALIGNMENT_LEFT; y.custom_minimum_size.y = 62; y.pressed.connect(func(): Camp.single = i; main.go("deploy")); v.add_child(y)

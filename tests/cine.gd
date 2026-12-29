@@ -43,4 +43,4 @@ func ui() -> void:
 	Camp.d.choice = 2; U.decide(); await create_timer(0.8).timeout; await shot("u6_decision"); Camp.d.choice = -1; U.clear()
 	for q in m.g.units: if q.side == "civ": q.state = "evac"
 	m.g.over = "win"; U.results(true, m.g, ["+45 suministros", "Jaguar asciende a Dragoneante", "Cóndor queda en la enfermería una misión"]); await create_timer(2.0).timeout; await shot("u7_resultado")
-	m.hud.show_panel("opciones"); await create_timer(0.4).timeout; await shot("u8_opciones"); m.hud.show_panel("sueltas"); await create_timer(0.4).timeout; await shot("u9_sueltas")
+	m.hud.show_panel("opciones"); await create_timer(0.4).timeout; await shot("u8_opciones"); m.hud.show_panel("sueltas"); await create_timer(0.4).timeout; await shot("u9_sueltas"); m.hud.show_panel("creditos"); await create_timer(0.4).timeout; await shot("ua_creditos")

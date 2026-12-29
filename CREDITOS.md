@@ -1,6 +1,6 @@
 # Créditos
 
-Todo el material externo es **CC0** (dominio público). Atribuirlo no es obligatorio, pero lo agradecemos.
+El material externo es **CC0** (dominio público), salvo dos excepciones que piden conservar su aviso: la captura de movimiento de **Microsoft Rocketbox (MIT)** y dos armas de **vinish.dev (CC BY 4.0)**. El juego muestra estos avisos en *Créditos*.
 
 ## Personas: MakeHuman
 
@@ -18,9 +18,46 @@ Soldados, combatientes, civil, casco y pava. Página: <https://grab3d.com>. Lice
 - Modelos: `soldier`, `female-soldier`, `jungle-explorer` y `man-in-t-shirt`, en versión *rigged*.
 - Regenerar: `python tools/cuerpos.py <carpeta con los GLB>`.
 
-## Animaciones: Quaternius
+## Animaciones
 
-[Universal Animation Library](https://opengameart.org/content/universal-animation-library) y [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2). Se adaptan con `tools/anim.py`.
+**Microsoft Rocketbox** (MIT): <https://github.com/microsoft/Microsoft-Rocketbox>. Captura de movimiento para trote, carrera, caminata, cojera y reposo. Clips: `m_run_neutral`, `m_run_fast_01`, `m_walk_neutral`, `f_run_neutral`, `m_run_injured`, `m_idle_neutral_01`, `f_idle_neutral_01`, `m_idle_look_around_01`, `m_idle_nervous_01`, `m_crouch_idle` y `m_gestic_talk_neutral_01`.
+
+**Quaternius** (CC0): [Universal Animation Library](https://opengameart.org/content/universal-animation-library) y [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2). 
+
+Regenerar: `godot --headless --path . -s tools/anim.gd -- <carpeta FBX> <GLB 1> <GLB 2>`.
+
+<details><summary>Licencia MIT de Microsoft Rocketbox</summary>
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+</details>
+
+## Armas
+
+- [Assault Rifle y Sniper Rifle](https://vinish.dev/free-3d-models/weapons), de vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificados: escala, colores, culata y materiales.
+- [bolt_action_rifle_7_62](https://polyhaven.com/a/bolt_action_rifle_7_62), de Poly Haven (CC0).
+- AK y ametralladora: modelos propios.
+- Regenerar: `python tools/armas.py <carpeta de vinish.dev> <carpeta de Poly Haven>`.
 
 ## Escenario: Poly Haven
 
@@ -42,4 +79,4 @@ Se montan con `tools/sonido.py`.
 
 ## Propio
 
-Armas, vehículos, palmas, casas, interfaz, viento del páramo, sonidos de radio y algunos efectos: generados por `tools/` y `scripts/`.
+AK, ametralladora, vehículos, palmas, casas, interfaz, viento del páramo, sonidos de radio y algunos efectos: generados por `tools/` y `scripts/`.

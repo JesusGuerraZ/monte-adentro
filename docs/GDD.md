@@ -1,6 +1,6 @@
 # Monte Adentro — Documento de diseño (GDD)
 
-Versión 0.7 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
+Versión 0.8 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
 
 > **Alcance de este documento.** Describe el juego completo, de inicio a fin. La beta incluida contiene el **Acto I completo** y todo lo marcado con **[Beta]**.
 
@@ -263,10 +263,10 @@ Antes de mover se ve la ruta, los escudos de cobertura del destino, cuántos ene
 
 
 - **Estilo:** realista estilizado, con luz cálida de amanecer, vegetación densa y materiales con relieve. Nada de low-poly.
-- **Modelos:** cuerpos con uniforme de Grab3D y rostros y pelo de MakeHuman, adaptados al esqueleto del juego; árboles escaneados de Poly Haven; armas, vehículos, palmas y casas con herramientas propias (`tools/`); cajas, canecas, rocas, plantas, muebles y texturas del suelo escaneados, de Poly Haven. Todo lo externo es CC0 (`CREDITOS.md`).
+- **Modelos:** cuerpos con uniforme de Grab3D y rostros y pelo de MakeHuman, adaptados al esqueleto del juego; árboles escaneados de Poly Haven; fusiles de vinish.dev y Poly Haven; AK, ametralladora, vehículos, palmas y casas con herramientas propias (`tools/`); cajas, canecas, rocas, plantas, muebles y texturas del suelo escaneados, de Poly Haven. Licencias en `CREDITOS.md`.
 - **Vista despejada:** copas, troncos y tejado se vuelven translúcidos cuando tapan a los soldados.
 - **Código de color:** camuflaje verde y tricolor en el brazo para la escuadra; caqui y pañoleta naranja para el Quebracho; ropa clara y sombrero para civiles.
-- **Animación:** clips de Quaternius (trote, agachado, puntería, impactos, lanzar, curar) sobre un esqueleto de 13 huesos, con cinemática inversa para llevar las manos al arma. Las caídas pasan del clip a un cuerpo físico con articulaciones limitadas: dependen de la dirección del disparo y chocan con las coberturas.
+- **Animación:** captura de movimiento de Microsoft Rocketbox (trote, carrera, caminata, cojera, reposo) y clips de Quaternius (agachado, impactos, lanzar, curar) sobre un esqueleto de 22 huesos. El trote y la carrera se mezclan según la velocidad. Al apuntar, el cuerpo se perfila, la culata va al hombro y las manos agarran el arma por cinemática inversa. Las caídas pasan del clip a un cuerpo físico con articulaciones limitadas: dependen de la dirección del disparo y chocan con las coberturas.
 - **Sonido en la beta:** disparos, explosiones, pasos y ambientes grabados, con varias tomas por arma, y cinco temas orquestales o ambientales (sigilo, calma, combate, duelo y final). Todo es CC0 y se monta con `tools/sonido.py`. **En el juego completo:** marimba de chonta, tiple y tambora, con músicos de cada región, y voces con acentos regionales.
 
 ## 12. Dificultad

@@ -3,7 +3,8 @@ extends Node3D
 ## Mira hacia +Z; su mano derecha queda en -X.
 const Kit = preload("res://scripts/kit.gd")
 const A := deg_to_rad(40.0)
-const BONES := ["pelvis", "chest", "head", "ual", "fal", "uar", "far", "thl", "shl", "ftl", "thr", "shr", "ftr"]
+const BONES := ["pelvis", "spine", "spine1", "chest", "neck", "head", "cll", "ual", "fal", "hal", "clr", "uar", "far", "har", "thl", "shl", "ftl", "tol", "thr", "shr", "ftr", "tor"]
+const DAD := [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20]
 static var skin: Skin
 
 var body := Node3D.new()
@@ -26,20 +27,11 @@ var push := Vector3.ZERO # empuje del impacto
 var weak := 0.0         # postura de herido
 var face_y := 0.0
 
+## Reposo: todos los huesos sin giro, así cada giro de los clips es la diferencia con esta pose.
 static func rest(i: int) -> Transform3D:
-	var n: String = BONES[i]
-	match n:
-		"pelvis": return Transform3D(Basis(), Vector3(0, 0.93, 0))
-		"chest": return Transform3D(Basis(), Vector3(0, 0.99, 0))
-		"head": return Transform3D(Basis(), Vector3(0, 1.56, 0))
-	var sd := 1.0 if n[2] == "l" else -1.0
-	var u := Vector3(sd * sin(A), -cos(A), 0)
-	match n.left(2):
-		"ua": return Transform3D(down_to(u), Vector3(sd * 0.195, 1.5, 0))
-		"fa": return Transform3D(down_to(u), Vector3(sd * 0.195, 1.5, 0) + u * 0.29)
-		"th": return Transform3D(Basis(), Vector3(sd * 0.1, 0.9, 0))
-		"sh": return Transform3D(Basis(), Vector3(sd * 0.1, 0.49, 0))
-	return Transform3D(Basis(), Vector3(sd * 0.1, 0.08, 0))
+	var o := Vector3(0, [0.93, 0.99, 1.10, 1.24, 1.475, 1.56][i], 0) if i < 6 else Vector3.ZERO
+	if i >= 6: var l: bool = i < 10 or i in [14, 15, 16, 17]; var sd := 1.0 if l else -1.0; var k := (i - 6) % 4 if i < 14 else (i - 14) % 4; var u := Vector3(sd * sin(A), -cos(A), 0); o = [Vector3(sd * 0.035, 1.46, 0), Vector3(sd * 0.195, 1.5, 0), Vector3(sd * 0.195, 1.5, 0) + u * 0.29, Vector3(sd * 0.195, 1.5, 0) + u * 0.53][k] if i < 14 else [Vector3(sd * 0.1, 0.9, 0), Vector3(sd * 0.1, 0.49, 0), Vector3(sd * 0.1, 0.08, 0), Vector3(sd * 0.1, 0.03, 0.12)][k]
+	return Transform3D(Basis(), o)
 
 const Look = preload("res://scripts/look.gd")
 var parts := []          # materiales que comparten el brillo de contorno
@@ -50,12 +42,13 @@ func _init(cls := "asalto", id := 0, kind_skin := "", l := {}) -> void:
 		for i in BONES.size(): skin.add_bind(i, rest(i).affine_inverse())
 	add_child(body); body.add_child(skel)
 	for i in BONES.size(): skel.add_bone(BONES[i]); skel.set_bone_rest(i, rest(i))
+	fem = l.get("sex", "m") == "f"
 	var foe := cls in ["combatiente", "explorador", "ametralladorista", "comandante", "patrullero", "sicario", "francotirador", "capataz", "contador"]
 	mat = Kit.surf({"rim_col": Color("ff5a30") if foe else (Color("8fd0ff") if cls == "civil" else Color("c8ff9a"))}); base = 0.12
 	parts = [mat]; dress(cls, sk, Look.fix(l) if l else Look.of(sk, id))
-	var kind: String = {"asalto": "rifle", "enfermera": "rifle", "explosivos": "mg", "ametralladorista": "mg", "tirador": "sniper", "francotirador": "sniper", "civil": "", "contador": ""}.get(cls, "ak")
+	var kind: String = {"asalto": "rifle", "enfermera": "rifle", "explosivos": "mg", "ametralladorista": "mg", "tirador": "sniper", "francotirador": "mosin", "civil": "", "contador": ""}.get(cls, "ak")
 	has_gun = kind != ""
-	if has_gun: gun.mesh = Kit.mesh("gun_" + kind); gun.material_override = mat; muzzle.z = {"rifle": 0.6, "ak": 0.58, "mg": 0.76, "sniper": 0.95}[kind]
+	if has_gun: gun.mesh = Kit.mesh("gun_" + kind); gun.material_override = mat if kind != "mosin" else Kit.man(3, {"tex": "mosin.jpg", "rim": 0.0}); muzzle.z = {"rifle": 0.52, "ak": 0.58, "mg": 0.76, "sniper": 0.85, "mosin": 0.92}[kind]; butt.z = {"rifle": -0.35, "sniper": -0.35}.get(kind, -0.31)
 	if has_gun and l.get("gun", 0): var gm := Kit.surf({"paint": Color(Look.GUN[l.gun])}); gun.material_override = gm; parts.append(gm)
 	body.add_child(gun)
 
@@ -124,29 +117,30 @@ func drop_gun() -> void:
 
 func muzzle_pos() -> Vector3: return gun.global_transform * muzzle
 
-# ---------- clips capturados (tools/anim.py) ----------
-static var clips := {}; static var frames: PackedFloat32Array
+# ---------- clips capturados (tools/anim.gd) ----------
+static var clips := {}; static var frames: PackedFloat32Array; static var off := []
 static func _load() -> void:
 	var f := FileAccess.open("res://assets/anim.dat", FileAccess.READ); clips = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8()); frames = f.get_buffer(f.get_length() - f.get_position()).to_float32_array()
-## Pose del clip en el segundo `s`: [pelvis, 13 giros].
+	for i in 22: off.append(rest(i).origin - (rest(DAD[i]).origin if i else Vector3.ZERO))
+## Pose del clip en el segundo `s`: [pelvis, 22 giros globales].
 static func clip(n: String, s: float, loop := false) -> Array:
-	var c: Array = clips[n]; var len_ := int(c[1]) - 1; var x := s * 30.0; x = fposmod(x, len_) if loop else clampf(x, 0, len_); var i := int(x); var k := x - i; var a := (int(c[0]) + i) * 55; var b := (int(c[0]) + mini(i + 1, len_)) * 55; var q := []
-	for j in 13:
+	var c: Array = clips[n]; var len_ := int(c[1]) - 1; var x := s * 30.0; x = fposmod(x, len_) if loop else clampf(x, 0, len_); var i := int(x); var k := x - i; var a := (int(c[0]) + i) * 91; var b := (int(c[0]) + mini(i + 1, len_)) * 91; var q := []
+	for j in 22:
 		var u := a + 3 + j * 4; var v := b + 3 + j * 4; q.append(Quaternion(frames[u], frames[u + 1], frames[u + 2], frames[u + 3]).normalized().slerp(Quaternion(frames[v], frames[v + 1], frames[v + 2], frames[v + 3]).normalized(), k))
 	return [Vector3(frames[a], frames[a + 1], frames[a + 2]).lerp(Vector3(frames[b], frames[b + 1], frames[b + 2]), k), q]
 static func blend(a: Array, b: Array, k: float) -> Array:
 	if k <= 0.0: return a
-	var q := []; for i in 13: q.append(a[1][i].slerp(b[1][i], k))
+	var q := []; for i in 22: q.append(a[1][i].slerp(b[1][i], k))
 	return [a[0].lerp(b[0], k), q]
 ## Cadena de articulaciones con las medidas del personaje.
 static func fk(c: Array) -> Array:
-	var r := []; r.resize(13); var q: Array = c[1]; var pel := Transform3D(Basis(q[0]), c[0]); r[0] = pel; r[1] = Transform3D(Basis(q[1]), pel * Vector3(0, 0.06, 0)); r[2] = Transform3D(Basis(q[2]), r[1] * Vector3(0, 0.57, 0))
-	for sd in [[3, 0.195, 7, 0.1], [5, -0.195, 10, -0.1]]:
-		r[sd[0]] = Transform3D(Basis(q[sd[0]]), r[1] * Vector3(sd[1], 0.51, 0)); r[sd[0] + 1] = Transform3D(Basis(q[sd[0] + 1]), r[sd[0]] * Vector3(0, -0.29, 0))
-		var h: int = sd[2]; r[h] = Transform3D(Basis(q[h]), pel * Vector3(sd[3], -0.03, 0)); r[h + 1] = Transform3D(Basis(q[h + 1]), r[h] * Vector3(0, -0.41, 0)); r[h + 2] = Transform3D(Basis(q[h + 2]), r[h + 1] * Vector3(0, -0.41, 0))
+	var r := [Transform3D(Basis(c[1][0]), c[0])]; for i in range(1, 22): r.append(Transform3D(Basis(c[1][i]), r[DAD[i]] * off[i]))
 	return r
+## Gira el tronco (y con él cabeza y brazos) repartiendo el giro por la columna.
+static func bend(c: Array, q: Quaternion, head := 1.0) -> void:
+	for i in range(1, 14): c[1][i] = Quaternion.IDENTITY.slerp(q, [0, 0.35, 0.7, 1.0, (1.0 + head) / 2, head][i] if i < 6 else 1.0) * c[1][i]
 
-var pose := []; var last := []; var from := []; var mix := 0.0; var mix_t := 0.25; var key := ""; var since := 0.0; var act := ""; var act_t := 0.0; var act_end := 0.0; var speed := 0.0; var was_at := Vector3.INF; var load_t := 9.0
+var pose := []; var last := []; var from := []; var mix := 0.0; var mix_t := 0.25; var key := ""; var since := 0.0; var act := ""; var act_t := 0.0; var act_end := 0.0; var speed := 0.0; var was_at := Vector3.INF; var load_t := 9.0; var spin := 0.0; var fem := false
 ## Acción de cuerpo entero entre dos instantes de un clip (curar, lanzar, levantarse); el arma va a la espalda.
 func play(n: String, a: float, b: float) -> void: act = n; act_t = a; act_end = b
 func reload() -> void: load_t = 0.0
@@ -154,7 +148,7 @@ func reload() -> void: load_t = 0.0
 func _process(dt: float) -> void:
 	if clips.is_empty(): _load()
 	t += dt; since += dt; hit_t += dt; load_t += dt
-	rotation.y = lerp_angle(rotation.y, face_y, 1.0 - exp(-dt * 10.0)) if mode != "dead" else rotation.y
+	if mode != "dead": var y0 := rotation.y; rotation.y = lerp_angle(y0, face_y, 1.0 - exp(-dt * (10.0 if mode == "run" else 7.0))); spin = lerpf(spin, angle_difference(y0, rotation.y) / maxf(dt, 0.001), 1.0 - exp(-dt * 10.0))
 	if push.length() > 0.02: position += push * dt; push *= exp(-dt * 6.0)
 	flinch = move_toward(flinch, 0, dt * 3.0); recoil = move_toward(recoil, 0, dt * 9.0); glow = move_toward(glow, 0, dt * 2.5)
 	if base + glow != rim: rim = base + glow; for m in parts: m.set_shader_parameter("rim", rim)
@@ -165,17 +159,18 @@ func _process(dt: float) -> void:
 	if k != key:
 		if key.begins_with("dead") and not k.begins_with("dead"): doll_end = []; if doll: doll.queue_free(); doll = null
 		if key == "dead" and mode in ["idle", "aim"] and not act: play("levanta", 0.0, 1.5); k = act; if dropped: dropped.queue_free(); dropped = null
-		if not pose.is_empty(): from = pose; mix = 1.0; mix_t = 0.1 if mode == "dead" else (0.16 if mode == "run" or key == "run" else 0.28)
+		if not pose.is_empty(): from = pose; from_g = gun.transform; mix = 1.0; mix_t = 0.1 if mode == "dead" else (0.2 if mode == "run" or key == "run" else 0.32)
 		key = k; since = 0.0
 	mix = move_toward(mix, 0.0, dt / mix_t); var to: Array; var gl := gun.transform
 	if mode == "dead": to = _dying(dt)
-	else:
-		to = _living(armed, dt); gl = to[1]; to = to[0]
-	if mix > 0.0 and not from.is_empty() and not doll: var e := smoothstep(0.0, 1.0, mix); for i in 13: to[i] = to[i].interpolate_with(from[i], e)
+	else: to = _living(armed, dt); gl = to[1]; to = to[0]
+	if mix > 0.0 and not from.is_empty() and not doll:
+		var e := smoothstep(0.0, 1.0, mix); for i in 22: to[i] = Transform3D(Basis(to[i].basis.get_rotation_quaternion().slerp(from[i].basis.get_rotation_quaternion(), e)), to[0].origin.lerp(from[0].origin, e)) if i == 0 else Transform3D(Basis(to[i].basis.get_rotation_quaternion().slerp(from[i].basis.get_rotation_quaternion(), e)), to[DAD[i]] * off[i])
+		if armed and gun.visible: gl = gl.interpolate_with(from_g, e); if not act and hold: _hands(to, gl)      # las manos no sueltan el arma al cambiar de postura
 	last = pose; pose = to
-	for i in 13: skel.set_bone_pose(i, pose[i])
-	if armed: gun.visible = true; gun.transform = gl; grip = pose[6].affine_inverse() * gl
-	elif mode == "dead" and dropped == null and blow != Vector3.ZERO: gun.visible = has_gun; gun.transform = pose[6] * grip      # aún lo lleva en la mano
+	for i in 22: skel.set_bone_pose(i, pose[i])
+	if armed: gun.visible = true; gun.transform = gl; grip = pose[13].affine_inverse() * gl
+	elif mode == "dead" and dropped == null and blow != Vector3.ZERO: gun.visible = has_gun; gun.transform = pose[13] * grip      # aún lo lleva en la mano
 	elif dropped == null: gun.visible = false
 	if doll and dropped and doll.gun: dropped.global_transform = doll.gun_at()
 
@@ -192,51 +187,76 @@ func _dying(dt: float) -> Array:
 		var D := load("res://scripts/ragdoll.gd"); doll = D.new(self, walls); add_child(doll); doll.start(pose, last, maxf(dt, 0.004), blow); drop_gun(); blow = Vector3.ZERO; return pose
 	return c
 
+var from_g := Transform3D(); var hold := false; var lh := 0.0
+var butt := Vector3(0, -0.02, -0.31)          # punto de la culata que apoya en el hombro
 func _living(armed: bool, dt: float) -> Array:
-	var ks := 1.0 - exp(-dt * 12.0); var want := {"gp": Vector3(-0.08, 0.2, 0.27), "gr": Vector3(0.45, 0.65, 0), "low": low}
-	match mode:
-		"run": want.gp = Vector3(-0.05, 0.24, 0.27); want.gr = Vector3(0.2, 0.85, 0)
-		"aim": want.gp = Vector3(-0.14, 0.44, 0.27); want.gr = Vector3.ZERO
-	if cur.is_empty(): cur = want
-	for n in want: cur[n] = lerp(cur[n], want[n], ks)
-	var c: Array; var arms := not armed; var hands := []
+	cur.low = lerpf(cur.get("low", low), low, 1.0 - exp(-dt * 9.0)); var lo: float = cur.low; var c: Array; var arms := not armed; var kneel := false
 	match act if act else mode:
-		"run": phase += dt * clampf(speed / clips.trote[2], 0.6, 1.25); c = clip("trote", phase, true)
-		"aim": c = blend(clip("apunta", t, true), clip("agachado", t, true), cur.low * 0.62)
-		"kneel", "tied":
-			c = clip("agachado", t, true); c[0].y = 0.50; for i in [7, 10]: c[1][i] = Quaternion(Vector3.RIGHT, 0.12); c[1][i + 1] = Quaternion(Vector3.RIGHT, 1.62); c[1][i + 2] = Quaternion(Vector3.RIGHT, 1.35)
-			var br := sin(t * 1.9) * 0.015; c[1][0] = Quaternion.IDENTITY; c[1][1] = Quaternion(Vector3.RIGHT, (0.05 if mode == "kneel" else 0.28) + br); c[1][2] = Quaternion(Vector3.RIGHT, 0.25 + br)
-			var h := Vector3(0.17, 0.8, -0.05) if mode == "kneel" else Vector3(0.07, 0.02, -0.2); hands = [h, h * Vector3(-1, 1, 1)]
-		"idle", "throw": c = blend(clip("quieto", t, true), clip("agachado", t, true), cur.low)
+		"run":
+			# `phase` va de 0 a 1 por ciclo; los clips empiezan con el mismo pie y se mezclan según la velocidad
+			var n: String = "cojea" if weak > 0.5 else ("trote_f" if fem else "trote"); var k := clampf((speed - clips[n][2]) / (clips.carrera[2] - clips[n][2]), 0.0, 0.7) * (0.3 if weak > 0.5 else 1.0); var d0: float = (clips[n][1] - 1) / 30.0; var d1: float = (clips.carrera[1] - 1) / 30.0
+			phase = fmod(phase + dt * maxf(speed, 1.5) / lerpf(clips[n][2] * d0, clips.carrera[2] * d1, k), 1.0); c = blend(clip(n, phase * d0, true), clip("carrera", phase * d1, true), k)
+		"aim": c = blend(clip("apunta", t, true), clip("agachado", t, true), lo * 0.75)
+		"kneel", "tied": c = clip("quieto", t, true); c = [Vector3(0, 0.50, 0), c[1]]; kneel = true
+		"idle", "throw":
+			c = clip("quieto_f" if fem else "quieto", t, true); var w := clampf((absf(spin) - 0.6) / 2.5, 0.0, 1.0) * (1.0 - lo)
+			if w > 0.0: phase = fmod(phase + dt / 1.07, 1.0); var g := blend(c, clip("camina", phase * 1.07, true), w * 0.8); c = [g[0], c[1].slice(0, 14) + g[1].slice(14)]        # da pasos al girar en el sitio
+			c = blend(c, clip("agachado", t, true), lo)
 		_: c = clip(act, act_t); arms = true
-	c[1] = c[1].duplicate()
-	if not act and mode == "idle" and armed: c[1][1] = c[1][1].slerp(Quaternion(Vector3.RIGHT, 0.12), 0.6 * cur.low); c[1][2] = c[1][2].slerp(Quaternion.IDENTITY, 0.5 * cur.low); c[0].y += 0.05 * cur.low
-	if mode == "aim" and not act:                                                   # el torso encara el blanco; las piernas conservan el clip
-		var br := sin(t * 1.9) * (0.008 + weak * 0.02); c[1][1] = Quaternion.from_euler(Vector3(0.1 + weak * 0.12 + br - recoil * 0.05, -0.12, 0)); c[1][2] = Quaternion.from_euler(Vector3(0.12, 0, -0.14))
-	elif not act and mode in ["idle", "run"]:
-		c[1][1] = Quaternion(Vector3.RIGHT, 0.10 + weak * 0.2) * c[1][1] if mode == "idle" else c[1][1].slerp(Quaternion(Vector3.RIGHT, 0.28), 0.45)
-		if mode == "idle": c[1][2] = Quaternion(Vector3.UP, sin(t * 0.6) * 0.3 + sin(t * 0.23) * 0.2) * c[1][2]
+	c[1] = c[1].duplicate(); var br := sin(t * 1.9) * (0.01 + weak * 0.02); var aim: bool = mode == "aim" and not act
+	if kneel:
+		for i in [14, 18]: c[1][i] = Quaternion(Vector3.RIGHT, 0.12); c[1][i + 1] = Quaternion(Vector3.RIGHT, 1.62); c[1][i + 2] = Quaternion(Vector3.RIGHT, 1.45); c[1][i + 3] = Quaternion(Vector3.RIGHT, 0.5)
+		var ln := 0.03 if mode == "kneel" else 0.22; for i in 6: c[1][i] = Quaternion(Vector3.RIGHT, br + ln * [0, 0.5, 0.9, 1.2, 1.6, 2.0][i])
+		c[1][4] = Quaternion(Vector3.RIGHT, 0.12) * c[1][4]; c[1][5] = Quaternion(Vector3.RIGHT, 0.2) * c[1][5]
+	elif aim:                                                                   # perfilado: hombro izquierdo adelante, culata al hombro y mejilla en la culata
+		for i in 6: c[1][i] = c[1][i].slerp(Quaternion.from_euler([Vector3(0.02, -0.3, 0), Vector3(0.1, -0.42, 0), Vector3(0.15, -0.52, 0), Vector3(0.2 + br - recoil * 0.05, -0.62, 0), Vector3(0.62, -0.3, -0.22), Vector3(0.22 + br, -0.04, -0.24)][i] + Vector3(weak * 0.1, 0, 0)), 0.9 if i else 0.5)
+	elif not act and armed:
+		if mode == "run": bend(c, Quaternion.from_euler(Vector3(0.08 + weak * 0.15, 0, clampf(spin * 0.03, -0.12, 0.12))), 0.3)
+		else:
+			if lo > 0.0: for i in range(1, 6): c[1][i] = c[1][i].slerp(Quaternion(Vector3.RIGHT, [0, 0.25, 0.3, 0.32, 0.2, 0.02][i]), 0.85 * lo)      # agachado, pero mirando al frente
+			bend(c, Quaternion.from_euler(Vector3(0.05 + weak * 0.2 + br, -0.12, 0)), 0.4); c[1][5] = Quaternion(Vector3.UP, sin(t * 0.6) * 0.3 + sin(t * 0.23) * 0.2) * c[1][5]
 	if hit_t < 0.42:                                                                # sacudida orientada según el disparo
-		var y := Quaternion(Vector3.UP, hit_yaw); var h0 := clip("golpe", 0.0); var h1 := clip("golpe", hit_t * 0.8)
-		var w := 1.5 * (1.0 - smoothstep(0.25, 0.42, hit_t))
-		for i in 3: var d: Quaternion = h1[1][i] * h0[1][i].inverse(); c[1][i] = y * Quaternion.IDENTITY.slerp(d.normalized(), w) * y.inverse() * c[1][i]
-	if posed: c = [Vector3(0, 0.93, 0), c[1]]; for i in 3: c[1][i] = Quaternion.IDENTITY
-	var r := fk(c); var ch: Transform3D = r[1]; var gl := Transform3D(Basis.from_euler(cur.gr - Vector3(recoil * 0.05, 0, 0)), cur.gp - Vector3(0, 0, recoil * 0.06))
-	if arms and armed: gl = Transform3D(Basis.from_euler(Vector3(1.0, PI / 2, 0)), Vector3(0.05, 0.3, -0.24))             # a la espalda
-	if hands.size(): _ik(r, 3, ch, hands[0]); _ik(r, 5, ch, hands[1])
-	elif not arms:
-		var hl := gl * Vector3(0.012, 0.015, 0.27)
-		if load_t < 1.1:                                                            # recarga: la mano va al proveedor, al chaleco y vuelve
-			var m := gl * Vector3(0, -0.1, 0.1); var pk := Vector3(0.1, 0.06, 0.16); var x := load_t / 1.1
-			hl = hl.lerp(m, smoothstep(0, 0.18, x)).lerp(pk, smoothstep(0.22, 0.42, x)).lerp(m, smoothstep(0.5, 0.7, x)).lerp(hl, smoothstep(0.82, 1.0, x))
-		_ik(r, 5, ch, gl * Vector3(0, -0.045, -0.035)); _ik(r, 3, ch, hl)
-	return [r, ch * gl]
+		var y := Quaternion(Vector3.UP, hit_yaw); var h0 := clip("golpe", 0.0); var h1 := clip("golpe", hit_t * 0.8); var w := 1.5 * (1.0 - smoothstep(0.25, 0.42, hit_t))
+		for i in 6: var d: Quaternion = h1[1][i] * h0[1][i].inverse(); c[1][i] = y * Quaternion.IDENTITY.slerp(d.normalized(), w) * y.inverse() * c[1][i]
+	if posed: c = [Vector3(0, 0.93, 0), c[1]]; for i in 6: c[1][i] = Quaternion.IDENTITY
+	var r := fk(c); var ch: Transform3D = r[3]; hold = armed and not arms
+	# el arma: al hombro si apunta; si no, colgada del pecho y con su propio peso
+	var g: Transform3D; var rl := smoothstep(0.0, 0.15, load_t / 1.6) * (1.0 - smoothstep(0.8, 1.0, load_t / 1.6))
+	if arms: g = ch * Transform3D(Basis(Vector3(0, 0, 1), Vector3(0.86, 0.5, 0), Vector3(-0.5, 0.86, 0)) * Basis(Vector3.UP, PI), Vector3(0.0, 0.08, -0.165))             # a la espalda
+	elif aim: var b := Basis.from_euler(Vector3(-recoil * 0.05 - rl * 0.25 + br * 0.3, 0, rl * 0.45)); g = Transform3D(b, ch * Vector3(-0.11, 0.275, 0.11) - b * butt - Vector3(0, 0, recoil * 0.035))
+	else:
+		var s := sin(phase * TAU) if mode == "run" else 0.0; var e := Vector3(0.12, 0.95, 0.1 + s * 0.05) if mode == "run" else Vector3(0.62 - lo * 0.5, 0.55, 0); e += Vector3(-rl * 0.5, 0, rl * 0.4)
+		g = ch * Transform3D(Basis.from_euler(e), (Vector3(-0.13, -0.03, 0.25) if mode == "run" else Vector3(-0.12, -0.02 + lo * 0.04, 0.24)) + Vector3(0, absf(s) * 0.012, 0))
+	if kneel:
+		for i in [7, 11]:
+			var sd := 1.0 if i == 7 else -1.0
+			if mode == "kneel": _limb(r, i, r[5] * Vector3(sd * 0.09, 0.05, -0.11), Vector3(sd, 0.1, -0.2), r[5].basis * _hand(sd, Vector3(-sd * 0.8, 0.6, 0), Vector3(0, 0.0, 1)))
+			else: _limb(r, i, ch * Vector3(sd * 0.05, -0.27, -0.17), Vector3(sd, 0, -0.6), ch.basis * _hand(sd, Vector3(-sd * 0.5, -0.8, 0), Vector3(0, 0, 1)))
+	elif hold: _hands(r, g)
+	return [r, g]
 
-## Brazo de dos huesos hacia un punto dado en el espacio del pecho.
-func _ik(r: Array, i: int, x: Transform3D, tgt: Vector3) -> void:
-	var sd := 1.0 if i == 3 else -1.0; var s := Vector3(sd * 0.195, 0.51, 0); var pole := Vector3(sd * 0.6, -0.8, -0.25); var a := 0.29; var b := 0.27; var d := tgt - s
-	var l := clampf(d.length(), 0.05, a + b - 0.002); var n := d.normalized(); var k := (a * a - b * b + l * l) / (2.0 * l); var e := s + n * k + (pole - n * pole.dot(n)).normalized() * sqrt(maxf(0.0, a * a - k * k))
-	r[i] = x * Transform3D(down_to((e - s).normalized()), s); r[i + 1] = x * Transform3D(down_to((s + n * l - e).normalized()), e)
+## Lleva las dos manos al arma; al recargar la izquierda va al proveedor, al chaleco y vuelve.
+func _hands(r: Array, g: Transform3D) -> void:
+	_limb(r, 11, g * Vector3(-0.012, -0.056, -0.034), Vector3(-0.55, -0.8, -0.15), g.basis * _hand(-1.0, Vector3(0.05, -0.35, 0.93), Vector3(1, 0, 0)), true)
+	var p := g * Vector3(0.006, 0.014, 0.26); var b := g.basis * _hand(1.0, Vector3(-0.45, 0.12, 0.88), Vector3(-0.6, 0.8, 0)); var x := load_t / 1.6
+	if x < 1.0:
+		var m := g * Vector3(0.0, -0.17, 0.1); var pk: Vector3 = r[3] * Vector3(0.1, -0.16, 0.17); var bm := g.basis * _hand(1.0, Vector3(-0.5, 0.75, 0.4), Vector3(-0.8, -0.5, 0.1)); var w := smoothstep(0.0, 0.15, x) * (1.0 - smoothstep(0.82, 1.0, x))
+		p = p.lerp(m, smoothstep(0, 0.15, x)).lerp(pk, smoothstep(0.24, 0.42, x)).lerp(m, smoothstep(0.5, 0.68, x)).lerp(p, smoothstep(0.82, 1.0, x)); b = Basis(b.get_rotation_quaternion().slerp(bm.get_rotation_quaternion(), w))
+	_limb(r, 7, p, Vector3(0.5, -0.85, 0.0), b, true)
+
+## Giro de la mano para que los dedos apunten a `d` y la palma mire a `palm`.
+static func _hand(sd: float, d: Vector3, palm: Vector3) -> Basis:
+	var u := Vector3(sd * sin(A), -cos(A), 0); return _frame(d.normalized(), (palm - d.normalized() * palm.dot(d.normalized())).normalized()) * _frame(u, Vector3(-sd * cos(A), -sin(A), 0)).transposed()
+static func _frame(d: Vector3, x: Vector3) -> Basis: return Basis(x, d, x.cross(d))
+## Extremidad de dos huesos: lleva la palma a `p` con el codo hacia `pole` y la mano girada como `h`.
+func _limb(r: Array, i: int, p: Vector3, pole: Vector3, h: Basis, palm := false) -> void:
+	var sd := 1.0 if i == 7 else -1.0; var u := Vector3(sd * sin(A), -cos(A), 0); if palm: p -= h * (u * 0.075 + Vector3(-sd * cos(A), -sin(A), 0) * 0.03)
+	var cl: Transform3D = r[i - 1]; var d0: Vector3 = cl.basis * off[i]; var q := Quaternion.IDENTITY.slerp(Quaternion(d0.normalized(), (p - cl.origin).normalized()), 0.16 * smoothstep(0.38, 0.55, p.distance_to(r[i].origin))); r[i - 1] = Transform3D(Basis(q) * cl.basis, cl.origin)      # el hombro acompaña
+	var s: Vector3 = r[i - 1] * off[i]; var a := 0.29; var b := 0.24; var d := p - s; var l := clampf(d.length(), 0.08, a + b - 0.004); var n := d.normalized(); pole = r[3].basis * pole
+	var k := (a * a - b * b + l * l) / (2.0 * l); var e := s + n * k + (pole - n * pole.dot(n)).normalized() * sqrt(maxf(0.0, a * a - k * k)); var w := s + n * l; var du := (e - s).normalized(); var df := (w - e).normalized(); var ax := du.cross(df).normalized(); var ref := _frame(u, u.cross(Vector3.BACK)).transposed()
+	var bf := _frame(df, ax) * ref; var rel := (bf.inverse() * h).get_rotation_quaternion(); if rel.w < 0: rel = -rel
+	var tw := Quaternion(u.x * rel.dot(Quaternion(u.x, u.y, u.z, 0)), u.y * rel.dot(Quaternion(u.x, u.y, u.z, 0)), 0, rel.w).normalized()         # el antebrazo reparte el giro de la muñeca
+	r[i] = Transform3D(_frame(du, ax) * ref, s); r[i + 1] = Transform3D(bf * Basis(Quaternion.IDENTITY.slerp(tw, 0.6)), e); r[i + 2] = Transform3D(h, w)
 
 static func down_to(d: Vector3) -> Basis:
 	if d.y > 0.999: return Basis(Vector3.RIGHT, PI)

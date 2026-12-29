@@ -38,7 +38,7 @@ void fragment() {
 	if (paint.a > 0.0 && (m >= 3 && m <= 6)) c = mix(c, paint.rgb * (0.5 + vn(rp * 40.0) * 0.6), paint.a * (m == 6 ? 0.6 : 0.85));
 	if (m == 0 || m == 1) { bump = 0.5; sc = 11.0; r = 0.93; sp = 0.2; }
 	else if (m == 2) { float n = vn(rp * 95.0); c *= 0.9 + 0.2 * vn(rp * 22.0); c = mix(vec3(dot(c, vec3(0.33))), c, 0.86); c = mix(c, c * vec3(1.1, 0.9, 0.86), smoothstep(0.45, 0.8, vn(rp * 34.0 + 9.0)) * 0.4); r = 0.52 + 0.16 * n; sp = 0.4; }
-	else if (m == 3) { mt = 0.75; float n = vn(rp * 60.0) * vn(rp * 210.0); r = 0.36 + 0.3 * n; c = mix(c, vec3(0.23, 0.22, 0.2), smoothstep(0.42, 0.7, n) * 0.5); sp = 0.5; }
+	else if (m == 3) { mt = 0.75; float n = vn(rp * 60.0) * vn(rp * 210.0); r = 0.36 + 0.3 * n; c = mix(c, vec3(0.16, 0.155, 0.145), smoothstep(0.5, 0.85, n) * 0.3); sp = 0.5; }
 	else if (m == 4) { r = 0.62 + 0.2 * vn(rp * 70.0); c = mix(c, vec3(0.16, 0.115, 0.07), smoothstep(0.35, 0.0, rp.y) * 0.45 * vn(rp * 26.0)); }
 	else if (m == 5) { float n = vn(rp * 7.0) * 0.6 + vn(rp * 31.0) * 0.4; r = 0.38 + 0.3 * n; c = mix(c, vec3(0.14, 0.10, 0.065), smoothstep(0.5, 0.85, n) * 0.35); sp = 0.5; }
 	else if (m == 6) { l = 7.0; sc = 0.9; bump = 0.7; tint = 1.75; }
@@ -231,6 +231,8 @@ static func mesh(name: String) -> ArrayMesh:
 	var v := f.get_buffer(nv * 12).to_vector3_array(); var n := f.get_buffer(nv * 12).to_vector3_array(); var c := f.get_buffer(nv * 4)
 	var uv := f.get_buffer(nv * 8).to_vector2_array(); var uv2 := f.get_buffer(nv * 8).to_vector2_array(); var ix := f.get_buffer(nf * 12).to_int32_array()
 	var b = null; var w = null
-	if sk: b = f.get_buffer(nv * 16).to_int32_array(); w = f.get_buffer(nv * 16).to_float32_array()
-	var tc = f.get_buffer(nv * 8).to_float32_array() if sk == 3 else null
+	if sk & 1: b = f.get_buffer(nv * 16).to_int32_array(); w = f.get_buffer(nv * 16).to_float32_array()
+	var tc = f.get_buffer(nv * 8).to_float32_array() if sk & 2 else null
+	if sk & 1 and not sk & 4:                                    # piezas hechas para el esqueleto antiguo de 13 huesos
+		var to := [0, 4 if "/cara" in name else 3, 5, 7, 8, 11, 12, 14, 15, 16, 18, 19, 20]; for i in b.size(): b[i] = to[b[i]]
 	meshes[name] = surface(v, n, c, uv, uv2, ix, b, w, tc); return meshes[name]

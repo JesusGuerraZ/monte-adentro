@@ -1,6 +1,6 @@
 # Monte Adentro
 
-Juego táctico por turnos en 3D, inspirado en XCOM 2 y ambientado en una provincia ficticia de Colombia en 2004. Hecho con Godot 4.8. **Beta 0.7: Acto I completo, con 6 misiones y soldados personalizables.**
+Juego táctico por turnos en 3D, inspirado en XCOM 2 y ambientado en una provincia ficticia de Colombia en 2004. Hecho con Godot 4.8. **Beta 0.8: Acto I completo, con 6 misiones y soldados personalizables.**
 
 ## Jugar
 
@@ -27,4 +27,4 @@ Las facciones y los personajes son ficticios. El juego nunca premia matar, y su 
 
 ## Créditos
 
-Rostros de MakeHuman, cuerpos de Grab3D, animaciones de Quaternius, escenario de Poly Haven y sonidos grabados de varios autores, todo CC0. Detalle en [CREDITOS.md](CREDITOS.md).
+Rostros de MakeHuman, cuerpos de Grab3D, captura de movimiento de Microsoft Rocketbox (MIT), clips de Quaternius, armas de vinish.dev (CC BY 4.0), escenario de Poly Haven y sonidos grabados de varios autores. Lo demás es CC0. Detalle en [CREDITOS.md](CREDITOS.md).

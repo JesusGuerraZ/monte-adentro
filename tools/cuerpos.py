@@ -8,6 +8,8 @@ D = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 BONES = ["pelvis", "chest", "head", "ual", "fal", "uar", "far", "thl", "shl", "ftl", "thr", "shr", "ftr"]
 GROUP = {"Hips": 0, "Spine": 1, "Spine01": 1, "Spine02": 1, "neck": 1, "LeftShoulder": 1, "RightShoulder": 1, "Head": 2, "head_end": 2, "headfront": 2, "LeftArm": 3, "LeftForeArm": 4, "LeftHand": 4, "RightArm": 5, "RightForeArm": 6, "RightHand": 6,
          "LeftUpLeg": 7, "LeftLeg": 8, "LeftFoot": 9, "LeftToeBase": 9, "RightUpLeg": 10, "RightLeg": 11, "RightFoot": 12, "RightToeBase": 12}
+# esqueleto final de 22 huesos (el de 13 solo sirve para llevar el modelo a la pose de reposo)
+B22 = {k: i for i, k in enumerate(['Hips', 'Spine', 'Spine01', 'Spine02', 'neck', 'Head'] + [s + b for s in ('Left', 'Right') for b in ('Shoulder', 'Arm', 'ForeArm', 'Hand')] + [s + b for s in ('Left', 'Right') for b in ('UpLeg', 'Leg', 'Foot', 'ToeBase')])}; B22.update(head_end=5, headfront=5)
 class Glb:
     def __init__(s, path):
         b = open(path, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; s.j = json.loads(b[20:20 + n]); s.b = b[28 + n:]; q = s.j["meshes"][0]["primitives"][0]; a = q["attributes"]; m = s.j["materials"][0]
@@ -15,6 +17,7 @@ class Glb:
         J = s.acc(a["JOINTS_0"]); W = s.acc(a["WEIGHTS_0"]).astype(float); W /= W.sum(1, keepdims=True); sk = s.j["skins"][0]; names = [s.j["nodes"][k]["name"] for k in sk["joints"]]
         s.jt = {k: np.linalg.inv(x)[:3, 3] for k, x in zip(names, s.acc(sk["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1))}
         s.w = np.zeros((len(s.v), 13)); s.hand = np.zeros(len(s.v)); g = np.array([GROUP[x] for x in names]); h = np.array(["Hand" in x for x in names])
+        s.w22 = np.zeros((len(s.v), 22)); g22 = np.array([B22[x] for x in names]); [np.add.at(s.w22, (np.arange(len(s.v)), g22[J[:, k]]), W[:, k]) for k in range(4)]
         for k in range(4): np.add.at(s.w, (np.arange(len(s.v)), g[J[:, k]]), W[:, k]); s.hand += W[:, k] * h[J[:, k]]
         s.base = s.img(m["pbrMetallicRoughness"]["baseColorTexture"]["index"]); s.orm = s.img(m["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"]); s.nrm = s.img(m["normalTexture"]["index"])
         c = np.asarray(s.base).astype(float) / 255; H = c.shape[0]; s.c = c[(s.uv[:, 1] % 1 * (H - 1)).astype(int), (s.uv[:, 0] % 1 * (H - 1)).astype(int)]
@@ -68,7 +71,7 @@ def save(name, g, v, n, w, f, col, tris):
     e = np.r_[f[:, :2], f[:, 1:]]; _, inv = np.unique(v.round(4), axis=0, return_inverse=True); inv = inv.ravel(); lab = connected_components(coo_matrix((np.ones(len(e)), (inv[e[:, 0]], inv[e[:, 1]])), (inv.max() + 1,) * 2))[1][inv]; big = np.bincount(lab[f[:, 0]], minlength=lab.max() + 1) > len(f) * .004; f = f[big[lab[f[:, 0]]]]      # fuera migas sueltas
     b = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, b, 1); q /= np.maximum(q.sum(1, keepdims=True), 1e-9); N = len(v); os.makedirs(OUT, exist_ok=True)
     with open(f"{OUT}/{name}.msh", "wb") as o:
-        o.write(struct.pack("<III", N, len(f), 3))
+        o.write(struct.pack("<III", N, len(f), 7))
         for a, d in ((v, "<f4"), (n, "<f4"), (col, "u1"), (v[:, :2], "<f4"), (np.stack([v[:, 2], np.zeros(N)], 1), "<f4"), (f[:, ::-1], "<i4"), (b, "<i4"), (q, "<f4"), (uv, "<f4")): o.write(np.ascontiguousarray(a).astype(d).tobytes())
     print(name, N, "vért", len(f), "tri", v.min(0).round(3), v.max(0).round(3), flush=True)
 def color(*ch): c = np.zeros((len(ch[0]), 4), np.uint8); [c.__setitem__((slice(None), i), np.clip(x, 0, 1) * 255) for i, x in enumerate(ch)]; c[:, 3] = 255; return c
@@ -86,13 +89,13 @@ def build(name):
         ch = g.w[:, 1] + g.w[:, 0]; rad = np.hypot(p[:, 0] / 1.25, p[:, 2]); vest = smooth(f, ((ch > .75) & (p[:, 1] > 1.04) & (p[:, 1] < 1.47) & (np.abs(p[:, 2]) > .105)).astype(float), 4)
         if name == "militar_f": vest = np.maximum(vest, smooth(f, ((r - gr > .03) & (r > .36) & (skin < .4) & (ch > .5) & (p[:, 1] > 1.0)).astype(float), 5) * 1.3)
     u = np.array([np.sin(A40), -np.cos(A40), 0]); al = (p - [.195, 1.5, 0]) @ u; band = np.clip(g.w[:, 3] * 2, 0, 1)      # brazo izquierdo: el shader pinta ahí el brazalete
-    save(name, g, p, n, g.w, f[~gone[f].any(1)], color(vest, skin * ((g.w[:, 3:7].sum(1) > .5) | (y > neck - .14)), band), tris)
+    save(name, g, p, n, g.w22, f[~gone[f].any(1)], color(vest, skin * ((g.w[:, 3:7].sum(1) > .5) | (y > neck - .14)), band), tris)
     for k, im, q in (("", g.base, 90), ("_n", g.nrm, 92), ("_r", g.orm, 85)): im.save(f"{OUT}/{name}{k}.jpg", quality=q)
     if file in ("soldier", "jungle-explorer"):
         x, z = g.v[:, 0], g.v[:, 2]
         if file == "soldier": keep = (hd > .5) & (sm(1 - skin)) & ~((np.abs(x) < .078) & (y < 1.69) & (z > .0) & (r - gr > .05)) & ((y > 1.60) | (gr >= r - .04)); keep = (hd > .5) & (y > 1.635) & ~((np.abs(x) < .080) & (y < 1.682) & (z > -.01)) & ~((np.abs(x) < .092) & (y < 1.662))
         else: sat = (r - b) / np.maximum(r, .01); keep = (hd > .5) & (((np.hypot(x, z) > .118) & (y > 1.49) & (sat < .62)) | (y > 1.60)) 
-        e = np.array([0, {"soldier": 1.655, "jungle-explorer": 1.53}[file], {"soldier": .125, "jungle-explorer": .10}[file]]); k = {"soldier": 1.03, "jungle-explorer": 1.12}[file]; q = (g.v - e) * k + [0, 1.7155, .105]; w = np.zeros((len(q), 13)); w[:, 2] = 1
+        e = np.array([0, {"soldier": 1.655, "jungle-explorer": 1.53}[file], {"soldier": .125, "jungle-explorer": .10}[file]]); k = {"soldier": 1.03, "jungle-explorer": 1.12}[file]; q = (g.v - e) * k + [0, 1.7155, .105]; w = np.zeros((len(q), 22)); w[:, 5] = 1
         if file != "soldier": br = 1.765; q[:, 1] = np.where(q[:, 1] > br, br + (q[:, 1] - br) * .72, q[:, 1]) - .012; R = np.hypot(q[:, 0], q[:, 2] - .0); q[:, [0, 2]] *= np.where(R > .125, (.125 + (R - .125) * .62) / np.maximum(R, 1e-6), 1)[:, None]     # copa baja y ala corta: pava de campaña
         s = smooth(f, keep.astype(float), 2) > .5
         if file != "soldier":                                                      # el ala también se ve por debajo
