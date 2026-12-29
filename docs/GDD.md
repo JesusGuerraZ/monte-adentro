@@ -1,6 +1,6 @@
 # Monte Adentro — Documento de diseño (GDD)
 
-Versión 0.6 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
+Versión 0.7 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
 
 > **Alcance de este documento.** Describe el juego completo, de inicio a fin. La beta incluida contiene el **Acto I completo** y todo lo marcado con **[Beta]**.
 
@@ -197,7 +197,7 @@ La IA puntúa cada casilla alcanzable según cobertura frente a cada amenaza, ac
 | Detectores de metal | 25 | Todos detectan minas a 3 casillas |
 | Evacuación médica | 30 | Los caídos resisten 5 turnos y nadie descansa por heridas |
 
-**Personalización [Beta].** Cada soldado se edita con vista 3D: nombre, apodo, rostro, piel, peinado, color de pelo, barba, casco o sombrero, gafas, pintura facial, uniforme, chaleco y arma. No cambia las reglas. Los reclutas llegan con aspecto al azar.
+**Personalización [Beta].** Cada soldado se edita con vista 3D, miniaturas reales de cada opción y muestras de color: nombre, apodo, rostro, piel, peinado, color de pelo, barba, casco o sombrero, gafas, pintura facial, uniforme, chaleco y arma. No cambia las reglas. Los reclutas llegan con aspecto al azar.
 
 **Accesorios [Beta].** Cada soldado lleva uno y solo existe uno de cada clase, así que hay que decidir quién lo usa: placas pesadas, proveedor largo, botiquín de bolsillo, granada de humo, megáfono o botas ligeras. Cuestan 15 o 20 suministros.
 
@@ -263,11 +263,11 @@ Antes de mover se ve la ruta, los escudos de cobertura del destino, cuántos ene
 
 
 - **Estilo:** realista estilizado, con luz cálida de amanecer, vegetación densa y materiales con relieve. Nada de low-poly.
-- **Modelos:** cuerpos, rostros, pelo y ropa de MakeHuman adaptados al esqueleto del juego; equipo, armas, árboles y casas con herramientas propias (`tools/`); cajas, canecas, rocas, plantas, muebles y texturas del suelo escaneados, de Poly Haven. Todo lo externo es CC0 (`CREDITOS.md`).
+- **Modelos:** cuerpos con uniforme de Grab3D y rostros y pelo de MakeHuman, adaptados al esqueleto del juego; árboles escaneados de Poly Haven; armas, vehículos, palmas y casas con herramientas propias (`tools/`); cajas, canecas, rocas, plantas, muebles y texturas del suelo escaneados, de Poly Haven. Todo lo externo es CC0 (`CREDITOS.md`).
 - **Vista despejada:** copas, troncos y tejado se vuelven translúcidos cuando tapan a los soldados.
 - **Código de color:** camuflaje verde y tricolor en el brazo para la escuadra; caqui y pañoleta naranja para el Quebracho; ropa clara y sombrero para civiles.
-- **Animación:** esqueleto con piel deformable y cinemática inversa en brazos y piernas.
-- **Sonido en la beta:** efectos, ambientes y cuatro temas musicales propios (calma, combate, duelo y final), generados con `tools/audio.py`. **En el juego completo:** marimba de chonta, tiple y tambora, con músicos de cada región, y voces con acentos regionales.
+- **Animación:** clips de Quaternius (trote, agachado, puntería, impactos, lanzar, curar) sobre un esqueleto de 13 huesos, con cinemática inversa para llevar las manos al arma. Las caídas pasan del clip a un cuerpo físico con articulaciones limitadas: dependen de la dirección del disparo y chocan con las coberturas.
+- **Sonido en la beta:** disparos, explosiones, pasos y ambientes grabados, con varias tomas por arma, y cinco temas orquestales o ambientales (sigilo, calma, combate, duelo y final). Todo es CC0 y se monta con `tools/sonido.py`. **En el juego completo:** marimba de chonta, tiple y tambora, con músicos de cada región, y voces con acentos regionales.
 
 ## 12. Dificultad
 

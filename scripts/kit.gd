@@ -13,7 +13,7 @@ vec3 war_fog(vec3 c, vec3 wp) { vec2 uv = wp.xz / vec2(42.0, 36.0); if (uv.x < 0
 	float v = texture(fog_map, uv).r; float g = dot(c, vec3(0.3, 0.6, 0.1)); return mix(mix(vec3(g), c, 0.5) * vec3(0.40, 0.47, 0.54), c, smoothstep(0.0, 1.0, v)); }
 // follaje entre la cámara y la zona de juego: trama ordenada, queda un 14 % visible
 bool canopy(vec3 wp, vec2 fc) { vec3 d = wp - g_cam; if (g_piv.w <= 0.0 || d.y >= -0.01 || wp.y < g_piv.y + 1.5) return false;
-	vec2 hit = g_cam.xz + d.xz * (g_piv.y - g_cam.y) / d.y; float k = mix(0.14, 1.0, smoothstep(g_piv.w * 0.8, g_piv.w * 1.1, distance(hit, g_piv.xz)));
+	vec2 hit = g_cam.xz + d.xz * (g_piv.y - g_cam.y) / d.y; float k = mix(0.0, 1.0, smoothstep(g_piv.w * 0.8, g_piv.w * 1.1, distance(hit, g_piv.xz)));
 	ivec2 q = ivec2(fc) & ivec2(3); int b = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x >> 1) ^ (q.y >> 1)) & 1) * 2 + ((q.y >> 1) & 1); return (float(b) + 0.5) / 16.0 > k; }
 bool cutaway(vec3 wp, vec2 fc) { float d = min(seg(wp, g_f1), seg(wp, g_f2)); float k = min(smoothstep(1.3, 2.4, d) + 0.05, smoothstep(g_near, g_near + 2.0, distance(wp, g_cam))); return k < 1.0 && hash(vec3(floor(fc), 1.0)) > k; }
 """
@@ -29,9 +29,9 @@ vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), st
 void vertex() { rp = vec3(UV, UV2.x); mid = UV2.y; vc = CUSTOM0; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; ln = NORMAL; if (world_tex > 0.5) { rp = wp; ln = normalize(mat3(MODEL_MATRIX) * NORMAL); } }
 vec4 tri(sampler2DArray t, vec3 p, vec3 w, float l) { return texture(t, vec3(p.zy, l)) * w.x + texture(t, vec3(p.xz, l)) * w.y + texture(t, vec3(p.xy, l)) * w.z; }
 void fragment() {
-	if (fade > 0.5 && cutaway(wp, FRAGCOORD.xy)) discard;
+	if (fade > 0.5 && (cutaway(wp, FRAGCOORD.xy) || fade > 1.5 && canopy(wp, FRAGCOORD.xy))) discard;
 	int m = int(mid + 0.5); vec3 c = lin(vc.rgb); float ao = vc.a; float r = 0.85; float mt = 0.0; float sp = 0.4; float bump = 0.0; float l = 9.0; float sc = 9.0; float tint = 1.0;
-	vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z;
+	vec3 w = pow(abs(ln) + 0.001, vec3(5.0)); w /= w.x + w.y + w.z;
 	if (m == 1) { vec3 q = floor(rp * 78.0); float n = vn(q * 0.105 + 3.0) * 0.72 + vn(q * 0.29) * 0.34;
 		c = n < 0.37 ? p1 : (n < 0.50 ? p2 : (n < 0.64 ? p3 : p4)); }
 	if (m == 16) { c = vest * (0.35 + vc.r * 1.3); m = 0; }
@@ -71,23 +71,30 @@ render_mode cull_MODE;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D tex2 : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : filter_linear_mipmap_anisotropic, hint_normal;
 uniform int kind = 0; uniform float tone = 0.0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform float camo = 0.0; uniform float face = 0.0; uniform float stub = 0.0; uniform float top = 9.0;
 uniform vec3 p1 = vec3(0.020, 0.024, 0.016); uniform vec3 p2 = vec3(0.040, 0.066, 0.030); uniform vec3 p3 = vec3(0.092, 0.122, 0.052); uniform vec3 p4 = vec3(0.205, 0.19, 0.105);
-uniform float rim = 0.0; uniform vec3 rim_col : source_color = vec3(1.0);
-varying vec3 rp; varying vec3 wp; varying vec2 tc; varying float up;
-void vertex() { rp = vec3(UV, UV2.x); tc = CUSTOM1.xy; up = CUSTOM0.r; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+uniform float rim = 0.07; uniform vec3 rim_col : source_color = vec3(0.85, 0.92, 1.0);
+uniform sampler2D orm : filter_linear_mipmap_anisotropic; uniform vec3 vestc : source_color = vec3(0.0); uniform vec3 skinc = vec3(0.4, 0.22, 0.14); uniform float dye = 0.0; uniform vec4 band : source_color = vec4(0.0); uniform float clip_y = 0.0; uniform float must = 0.0;
+varying vec3 rp; varying vec3 wp; varying vec2 tc; varying float up; varying float sk; varying float bd;
+void vertex() { rp = vec3(UV, UV2.x); tc = CUSTOM1.xy; up = CUSTOM0.r; sk = CUSTOM0.g; bd = CUSTOM0.b; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float smooth_mid(float l) { return smoothstep(0.08, 0.15, l); }
 vec3 pat(vec3 p) { vec3 q = floor(p * 78.0); float n = vn(q * 0.105 + 3.0) * 0.72 + vn(q * 0.29) * 0.34; return n < 0.37 ? p1 : (n < 0.50 ? p2 : (n < 0.64 ? p3 : p4)); }
 void fragment() {
 	vec4 t = texture(tex, tc); vec3 c = t.rgb; ROUGHNESS = 0.85; SPECULAR = 0.25;
 	if (kind == 0) {
-		c = pow(t.rgb, vec3(1.0 - tone)) * pow(texture(tex2, tc).rgb + 0.002, vec3(tone)) * mix(vec3(0.60, 0.44, 0.34), vec3(0.95), tone);
-		if (stub > 0.0) { float a = smoothstep(1.676, 1.660, rp.y + abs(rp.x) * -0.12) * smoothstep(1.575, 1.595, rp.y) * smoothstep(-0.02, 0.02, rp.z) * (1.0 - smoothstep(1.0, 0.75, length(vec2(rp.x / 0.029, (rp.y - 1.6515) / 0.0125)))); c = mix(c, c1 * 0.8 + c * 0.12, a * (0.45 + 0.4 * vn(rp * 420.0))); } float oil = vn(rp * 140.0); ROUGHNESS = 0.50 + 0.16 * oil; SPECULAR = 0.42; BACKLIGHT = c * vec3(0.16, 0.05, 0.03);
+		c = pow(max(t.rgb, vec3(0.002)), vec3(1.0 - tone)) * pow(texture(tex2, tc).rgb + 0.002, vec3(tone)) * mix(vec3(0.60, 0.44, 0.34), vec3(0.95), tone);
+		if (stub > 0.0) { float a = smoothstep(1.676, 1.660, rp.y + abs(rp.x) * -0.12) * smoothstep(1.575, 1.595, rp.y) * smoothstep(-0.02, 0.02, rp.z) * (1.0 - smoothstep(1.0, 0.75, length(vec2(rp.x / 0.029, (rp.y - 1.6515) / 0.0125)))); c = mix(c, c1 * 0.8 + c * 0.12, a * (0.45 + 0.4 * vn(rp * 420.0))); } c = mix(c, p1 * 1.3, smoothstep(1.555, 1.54, rp.y) * smoothstep(-0.01, -0.03, rp.z)); float oil = vn(rp * 140.0); if (must > 0.0) { vec2 m = vec2(abs(rp.x), rp.y - 1.6585 + abs(rp.x) * abs(rp.x) * 7.0); float a = smoothstep(0.036, 0.028, m.x) * smoothstep(0.0085, 0.0045, abs(m.y)) * smoothstep(0.05, 0.07, rp.z); c = mix(c, c1 * (0.4 + 0.9 * vn(vec3(rp.x * 900.0, rp.y * 160.0, 1.0))), a * 0.92); } ROUGHNESS = 0.50 + 0.16 * oil; SPECULAR = 0.42; BACKLIGHT = c * vec3(0.16, 0.05, 0.03);
 		if (face > 0.0 && rp.y > 1.55) { float n = vn(vec3(rp.x * 26.0 + rp.y * 22.0, rp.y * 34.0, 4.0)); c = mix(c, n < 0.42 ? p1 * 1.2 : (n < 0.6 ? p2 * 1.3 : c), face * 0.82); ROUGHNESS = 0.8; } }
 	else if (kind == 1) { float l = t.r * 1.25; vec3 q = up > 0.5 ? c1 : c2; if (camo > 0.5) q = pat(rp); c = q * (0.12 + l * l * 0.95); ROUGHNESS = 0.92; SPECULAR = 0.15; }
 	else if (kind == 2) { if (t.a < 0.4 || rp.y > top - max(rp.z, 0.0) * -0.05) discard; c = c1 * (0.25 + t.r * 1.9); ROUGHNESS = 0.55; SPECULAR = 0.35; }
+	else if (kind == 4) { if (rp.y < clip_y) discard; float l = dot(t.rgb, vec3(0.3, 0.59, 0.11)); vec3 u = dye > 1.5 ? mix(mix(p1, p2, smoothstep(0.02, 0.07, l)), mix(p3, p4, smoothstep(0.16, 0.34, l)), smooth_mid(l)) * (0.55 + l * 2.6) : c1 * (0.25 + l * 5.0);   // tela teñida: conserva los pliegues escaneados
+		if (dye > 2.5) { u = pat(rp * 1.7) * (0.30 + l * 3.6); }
+		c = dye > 0.5 ? u : t.rgb * c1; if (rp.y < 0.19) c = mix(c, vec3(0.035, 0.03, 0.022) * (0.5 + l * 4.0), 0.75 * step(0.5, dye)); c = mix(c, vestc * (0.25 + l * 5.0), smoothstep(0.35, 0.65, up) * step(0.001, vestc.r + vestc.g)); if (band.a > 0.0) { vec2 bx = vec2(rp.z, (rp.x - 0.195) * 0.643 - (rp.y - 1.5) * 0.766 - 0.165); bool cross_ = band.a < 0.9 && max(abs(bx.x), abs(bx.y)) < 0.021 && min(abs(bx.x), abs(bx.y)) < 0.007; c = mix(c, (cross_ ? vec3(0.45, 0.01, 0.01) : band.rgb) * (0.4 + l * 3.0), smoothstep(0.45, 0.55, bd) * step(abs(bx.y), 0.032)); } float sm = smoothstep(0.4, 0.6, sk); c = mix(c, skinc * (0.35 + l * 2.2), sm);
+		vec3 r = texture(orm, tc).rgb; ROUGHNESS = mix(clamp(r.g, 0.45, 1.0), 0.55, sm); METALLIC = r.b * 0.6; SPECULAR = 0.3; }
 	else { if (t.a < 0.5) discard; ROUGHNESS = 0.18 + 0.4 * step(0.5, face); SPECULAR = 0.5; }
-	if (kind == 1) { vec3 d1 = dFdx(VERTEX), d2 = dFdy(VERTEX); vec2 u1 = dFdx(tc), u2 = dFdy(tc); vec3 a = cross(d2, NORMAL), b = cross(NORMAL, d1); vec3 T = a * u1.x + b * u2.x; vec3 B = a * u1.y + b * u2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+	if (kind == 1 || kind == 4) { vec3 d1 = dFdx(VERTEX), d2 = dFdy(VERTEX); vec2 u1 = dFdx(tc), u2 = dFdy(tc); vec3 a = cross(d2, NORMAL), b = cross(NORMAL, d1); vec3 T = a * u1.x + b * u2.x; vec3 B = a * u1.y + b * u2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
 		vec2 m = texture(nrm, tc).xy * 2.0 - 1.0; NORMAL = normalize(NORMAL + (T * k * m.x - B * k * m.y) * 1.1); }
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	ALBEDO = war_fog(c, wp); if (rim > 0.0) EMISSION = rim_col * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
+	float far = step(0.001, g_piv.w);      // en la vista táctica las figuras se aclaran y se perfilan para no perderse en el monte
+	ALBEDO = war_fog(c * (1.0 + (kind == 0 ? 0.35 : 1.5) * far), wp); if (rim > 0.0) EMISSION = rim_col * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5 - 0.6 * far) * (1.0 + 1.1 * far);
 }"""
 ## Modelos escaneados de Poly Haven: color, normal y (oclusión, rugosidad, metal).
 const SCAN := """shader_type spatial;
@@ -129,7 +136,7 @@ varying vec3 wp; varying vec4 vc; varying float hue;
 void vertex() { vc = CUSTOM0; vec3 o = MODEL_MATRIX[3].xyz; hue = hash(floor(o * 7.0)); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME; float g = sin(t * 0.9 + o.x * 0.25 + o.z * 0.2) * 0.5 + 0.5; float h = max(VERTEX.y - 0.2, 0.0);
 	VERTEX.xz += vec2(sin(t * 1.1 + o.x), cos(t * 0.9 + o.z)) * 0.012 * h * (0.5 + g) * sway; VERTEX += NORMAL * sin(t * 3.1 + wp.x * 3.0 + wp.y * 2.0 + wp.z * 2.6) * 0.022 * (0.3 + g) * sway * min(h, 1.0); }
-void fragment() { vec4 a = texture(tex, UV); if (a.a < cut) discard; if (fade > 0.5 && !IN_SHADOW_PASS && (canopy(wp, FRAGCOORD.xy) || cutaway(wp, FRAGCOORD.xy))) discard;
+void fragment() { vec4 a = texture(tex, UV, -0.9); if (a.a < cut) discard; if (fade > 0.5 && !IN_SHADOW_PASS && (canopy(wp, FRAGCOORD.xy) || cutaway(wp, FRAGCOORD.xy))) discard;
 	vec3 c = a.rgb * vc.rgb * 2.0 * mix(vec3(0.86, 0.95, 0.85), vec3(1.16, 1.06, 0.85), hue); if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = war_fog(c * mix(0.35, 1.0, vc.a), wp); ROUGHNESS = 0.62; SPECULAR = 0.3; AO = vc.a; AO_LIGHT_AFFECT = 0.45; BACKLIGHT = c * vec3(0.75, 0.85, 0.35) * vc.a; }"""
 const GRASS := """shader_type spatial;
@@ -141,15 +148,15 @@ void vertex() { ic = INSTANCE_CUSTOM; h = UV.y; vec3 o = MODEL_MATRIX[3].xyz; fl
 void fragment() { vec3 c = mix(vec3(0.022, 0.040, 0.010), mix(vec3(0.13, 0.20, 0.040), vec3(0.30, 0.27, 0.085), ic.r), h) * (0.75 + 0.5 * ic.g) * tint; if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = war_fog(c, wp); ROUGHNESS = 0.7; SPECULAR = 0.25; AO = 0.35 + 0.65 * h; AO_LIGHT_AFFECT = 0.4; BACKLIGHT = c * 0.7; }"""
 const WATER := """shader_type spatial;
-render_mode blend_mix, depth_draw_always;
+render_mode blend_mix, depth_draw_always, specular_disabled;
 //COMMON
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap; uniform sampler2D dep : hint_depth_texture; uniform sampler2D wn : repeat_enable, filter_linear_mipmap;
 varying vec3 wp; void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() { vec2 u = wp.xz * 0.22; float t = TIME * 0.055; vec2 n = texture(wn, u + vec2(t * 0.3, t)).xy + texture(wn, u * 2.3 + vec2(-t * 0.4, t * 1.5)).xy - 1.0;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(n.x, 0.0, n.y, 0.0)).xyz * 0.42);
-	float z = texture(dep, SCREEN_UV).r; vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); float d = max(0.0, VERTEX.z - p.z / p.w);
-	vec3 b = textureLod(scr, SCREEN_UV + n * 0.022 * min(d, 1.0), 0.0).rgb; float k = 1.0 - exp(-d * 1.5); float foam = smoothstep(0.22, 0.0, d + n.x * 0.16) * 0.55 + smoothstep(0.72, 0.95, n.x + n.y + 0.38) * 0.1;
-	vec3 deep = vec3(0.030, 0.056, 0.036); ALBEDO = war_fog(mix(deep, vec3(0.55, 0.56, 0.5), foam), wp) * max(k, foam); EMISSION = b * (1.0 - k) * (1.0 - foam) * vec3(0.8, 0.86, 0.72); ROUGHNESS = 0.06 + foam * 0.6; SPECULAR = 0.55; }"""
+	float z = texture(dep, SCREEN_UV).r; vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); float d = clamp(VERTEX.z - p.z / max(p.w, 1e-5), 0.0, 50.0);
+	vec3 b = clamp(textureLod(scr, SCREEN_UV + n * 0.022 * min(d, 1.0), 0.0).rgb, vec3(0.0), vec3(1.0)); float k = 1.0 - exp(-d * 1.5); float foam = smoothstep(0.22, 0.0, d + n.x * 0.16) * 0.55 + smoothstep(0.72, 0.95, n.x + n.y + 0.38) * 0.1;
+	vec3 deep = vec3(0.030, 0.056, 0.036); ALBEDO = war_fog(mix(deep, vec3(0.55, 0.56, 0.5), foam), wp) * max(k, foam); EMISSION = b * (1.0 - k) * (1.0 - foam) * vec3(0.8, 0.86, 0.72); ROUGHNESS = 0.22 + foam * 0.5; SPECULAR = 0.4; }"""
 
 static var ready := false
 static var meshes := {}
@@ -189,7 +196,7 @@ static func leaf(tex: String, sway := 1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = shader("leaf", LEAF); m.set_shader_parameter("tex", texs[tex]); m.set_shader_parameter("sway", sway); return m
 static func man(kind: int, p := {}) -> ShaderMaterial:
 	var two := kind == 2; var m := ShaderMaterial.new(); m.shader = shader("man%s" % two, MAN.replace("cull_MODE", "cull_disabled" if two else "cull_back")); m.set_shader_parameter("kind", kind)
-	for k in p: m.set_shader_parameter(k, load("res://assets/gente/" + p[k]) if p[k] is String else p[k])
+	for k in p: m.set_shader_parameter(k, load("res://assets/" + ("" if "/" in p[k] else "gente/") + p[k]) if p[k] is String else p[k])
 	return m
 ## Piezas de un modelo escaneado: [malla, posición, material]. `join` conserva el conjunto; si no, cada variante queda centrada en su base.
 static var scans := {}

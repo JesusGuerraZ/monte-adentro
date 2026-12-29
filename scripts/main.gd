@@ -140,7 +140,7 @@ func _portraits() -> void:
 	var c := Camera3D.new(); c.environment = env; c.fov = 19; vp.add_child(c); c.look_at_from_position(Vector3(-100 + 0.42, 1.70, 1.5), Vector3(-100, 1.655, 0)); c.current = true
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.6, 0.7, 0); l.light_energy = 2.6; vp.add_child(l)
 	for q in list:
-		var r := Rig.new(q[1], 0, q[2], q[3]); r.base = 0.0; r.position.x = -100; vp.add_child(r)
+		var r := Rig.new(q[1], 0, q[2], q[3]); r.base = 0.0; r.posed = true; r.position.x = -100; vp.add_child(r)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		faces[q[0]] = ImageTexture.create_from_image(vp.get_texture().get_image())
@@ -178,7 +178,7 @@ var rigid := false           # la cámara sigue la toma sin suavizado
 
 func _mood() -> void:
 	if g.over: return
-	sfx.music("combate" if not g.concealed and g.alive("gue").any(func(e): return e.active) else "calma", -13)
+	sfx.music("combate" if not g.concealed and g.alive("gue").any(func(e): return e.active) else "sigilo", -13)
 
 func _say(cls: String, txt: String) -> void:
 	for u in g.units: if u.cls == cls and u.side == "mil" and u.state == "ok": hud.say(u.skin, u.name, txt); return
@@ -544,7 +544,7 @@ func _shot_of(b: Vector3, dir: Vector3, r := 3.4) -> Array:
 func _hurt_event(e: Dictionary) -> void:
 	var r = rigs[e.id]; var u: Dictionary = snap[e.id]; var dead: bool = u.state != "ok" or u.hp <= 0; var from: Vector3 = last_from if last_from != Vector3.INF else r.position + Vector3.FORWARD
 	var dir: Vector3 = (r.position - from); dir.y = 0; dir = dir.normalized() if dir.length() > 0.1 else Vector3.BACK
-	r.struck(dir, clampf(e.dmg / 5.0, 0.3, 1.2), dead)
+	r.walls = _walls(u.pos) if dead else []; r.struck(dir, clampf(e.dmg / 5.0, 0.3, 1.2), dead)
 	if not r.visible: return
 	hud.floater(r.position + Vector3.UP * 2.2, "-%d" % e.dmg, Hud.GOLD if u.side == "gue" else Hud.RED)
 	burst(r.position + Vector3.UP * 1.25 - dir * 0.15, 9, Color("8d7a5a"), 2.4, 0.16); burst(r.position + Vector3.UP * 0.05, 5, Color("9a8562"), 1.2, 0.4); sfx.hit("hit", -3)
@@ -559,6 +559,13 @@ func _say_hurt(u: Dictionary) -> void:
 	if u.side == "mil" and not said.has("h%d" % u.id): said["h%d" % u.id] = true; hud.say(u.skin, u.name, PAINS[u.id % 4])
 var last_from := Vector3.INF
 
+## Cajas de los obstáculos vecinos, para que el cuerpo caiga contra ellos y no los atraviese.
+func _walls(p: Vector2i) -> Array:
+	var r := []
+	for y in range(-1, 2): for x in range(-1, 2):
+		var q := p + Vector2i(x, y); if q == p or not g.inside(q): continue
+		var h: float = R.OBST[g.sym(q)][0] if R.OBST.has(g.sym(q)) else 0.0; if h > 0.0: r.append([world.at(q) + Vector3.UP * h / 2.0, Vector3(T * 0.6, h, T * 0.6)])
+	return r
 func _down(e: Dictionary) -> void:                    # cae uno de los nuestros
 	var u: Dictionary = snap[e.id]; var r = rigs[e.id]; var c: Array = [] if fast() or Opts.v.cine == 0 else _shot_of(r.position, Vector3(sin(r.face_y), 0, cos(r.face_y)), 3.0)
 	sfx.hit("sad", -7)
@@ -606,25 +613,25 @@ func _event(e: Dictionary) -> void:
 		"boom":
 			var at: Vector3 = world.at(e.at, 0.3)
 			if e.has("by"):
-				_face(e.by, e.at); var r = rigs[e.by]; r.mode = "throw"; shoulder = []; pivot = at; await wait(0.35); r.mode = "idle"
+				_face(e.by, e.at); var r = rigs[e.by]; r.play("lanza", 0.0, 1.25); shoulder = []; pivot = at; await wait(0.42)
 				await _lob(r.position + Vector3.UP * 1.7, at)
 			shake = 0.75; sfx.hit("boom", 2); sfx.muffle(0.9); _light_at(at + Vector3.UP, 22); last_from = at
 			burst(at, 34, Color("ff9a3c"), 8, 0.9, true); burst(at, 44, Color("5b5146"), 5.5, 1.15); burst(at, 26, Color("4a3a28"), 9, 0.16); await slowmo(0.15, 0.14)
 			if e.has("broken"): world.smash(e.broken)
 			world.sync_mines(); await wait(0.5)
 		"smoke":
-			_face(e.id, e.at); await _lob(rigs[e.id].position + Vector3.UP * 1.7, world.at(e.at, 0.3)); sfx.hit("reload"); _smoke_sync(); await wait(0.5)
+			_face(e.id, e.at); rigs[e.id].play("lanza", 0.0, 1.25); await wait(0.42); await _lob(rigs[e.id].position + Vector3.UP * 1.7, world.at(e.at, 0.3)); sfx.hit("reload"); _smoke_sync(); await wait(0.5)
 		"status": hud.floater(rigs[e.id].position + Vector3.UP * 2.3, e.txt) if rigs[e.id].visible else null; sfx.hit("ui"); await wait(0.35)
-		"reload": sfx.hit("reload"); hud.floater(rigs[e.id].position + Vector3.UP * 2.3, "Recarga") if rigs[e.id].visible else null; await wait(0.45)
+		"reload": sfx.hit("reload"); rigs[e.id].reload(); hud.floater(rigs[e.id].position + Vector3.UP * 2.3, "Recarga") if rigs[e.id].visible else null; await wait(0.45)
 		"suppress":
 			_face(e.a, snap[e.b].pos); rigs[e.a].mode = "aim"; await wait(0.3); await _burst_fire(e.a, rigs[e.b].position + Vector3.UP * 1.2, 9, true)
 			hud.floater(rigs[e.b].position + Vector3.UP * 2.3, "Suprimido", Hud.GOLD); await wait(0.4)
 		"surrender": await _surrender(e)
 		"sabotage":
-			_face(e.id, e.at); shoulder = []; pivot = world.at(e.at); sfx.hit("reload"); await wait(0.6); sfx.hit("boom", -4, 1.2); shake = 0.4; _light_at(world.at(e.at, 1.5), 16); burst(world.at(e.at, 1.0), 26, Color("ff9a3c"), 5, 0.8, true); burst(world.at(e.at, 1.0), 26, Color("3c3832"), 3, 1.0); world.burn(e.at)
+			_face(e.id, e.at); rigs[e.id].play("usa", 0.2, 1.7); shoulder = []; pivot = world.at(e.at); sfx.hit("reload"); await wait(1.1); sfx.hit("boom", -4, 1.2); shake = 0.4; _light_at(world.at(e.at, 1.5), 16); burst(world.at(e.at, 1.0), 26, Color("ff9a3c"), 5, 0.8, true); burst(world.at(e.at, 1.0), 26, Color("3c3832"), 3, 1.0); world.burn(e.at)
 			hud.floater(world.at(e.at, 1.9), "Inutilizada", Hud.GREEN); _once("sab", "tirador", "Eso se oyó hasta la carretera. Vienen por el oriente."); await wait(0.8)
 		"heli": sfx.hit("good"); _once("fin", "asalto", "Era la última. Todos a la H."); await wait(0.4)
-		"heal": sfx.hit("good"); _face(e.by, snap[e.id].pos); hud.floater(rigs[e.id].position + Vector3.UP * 2.2, "Atendido", Hud.GREEN); await wait(0.6)
+		"heal": sfx.hit("good"); _face(e.by, snap[e.id].pos); rigs[e.by].play("cura", 0.0, 1.7); hud.floater(rigs[e.id].position + Vector3.UP * 2.2, "Atendido", Hud.GREEN); await wait(1.3)
 		"free":
 			_face(e.by, snap[e.id].pos); sfx.hit("good")
 			hud.say(snap[e.id].skin, snap[e.id].name, "Pensé que nadie iba a venir. ¿Por dónde salimos?" if e.id % 2 == 0 else "Gracias. Mis alumnos deben estar asustados.")
@@ -632,7 +639,7 @@ func _event(e: Dictionary) -> void:
 		"mine_found":
 			world.sync_mines(); hud.floater(world.at(e.at, 1.0), "Mina", Hud.RED); sfx.hit("ui")
 			_once("mine", "explosivos", "Mina detectada. La marqué; no pasen por ahí. Puedo desactivarla si me acerco.")
-		"disarm": world.sync_mines(); _face(e.id, e.at); sfx.hit("reload"); hud.floater(world.at(e.at, 1.0), "Desactivada", Hud.GREEN); await wait(0.6)
+		"disarm": world.sync_mines(); _face(e.id, e.at); rigs[e.id].play("cura", 0.0, 1.7); sfx.hit("reload"); hud.floater(world.at(e.at, 1.0), "Desactivada", Hud.GREEN); await wait(1.3)
 		"evac": sfx.hit("good"); hud.floater(world.at(snap[e.id].pos, 1.6), "Evacuado", Hud.GREEN); await wait(0.5)
 		"reinf":
 			_once("reinf", "tirador", "¡Más gente armada en el camino!"); hud.flash("Refuerzos enemigos", Hud.RED); sfx.hit("alert"); if e.ids.size(): shoulder = []; pivot = rigs[e.ids[0]].position if rigs.has(e.ids[0]) else pivot
@@ -698,14 +705,14 @@ func _shot(e: Dictionary) -> void:
 func _bullet(id: int, aim: Vector3) -> void:
 	var m: Vector3 = rigs[id].muzzle_pos(); var d := (aim - m).normalized(); var side := d.cross(Vector3.UP).normalized() * 0.35
 	rigs[id].recoil = 1.0; sfx.hit("big", -2, 0.8); _light_at(m, 8); burst(m, 5, Color("ffd27a"), 2, 0.35, true)
-	var n := MeshInstance3D.new(); var bm := CapsuleMesh.new(); bm.radius = 0.016; bm.height = 0.09; n.mesh = bm; var mt := StandardMaterial3D.new(); mt.metallic = 0.9; mt.roughness = 0.25; mt.albedo_color = Color("d8a050"); n.material_override = mt; add_child(n)
+	var n := MeshInstance3D.new(); n.mesh = _slug(); var mt := StandardMaterial3D.new(); mt.metallic = 0.6; mt.roughness = 0.3; mt.albedo_color = Color("966848"); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; n.material_override = mt; add_child(n); var wake := _streak({"col": Color(0.75, 0.8, 0.85), "power": 0.22, "width": 0.011}); var spin := 0.0
 	var hid := []                                    # quien se cruce con la cámara se aparta de la toma
 	for q in rigs.values(): if q != rigs[id] and q.visible and q.position.distance_to(aim) > 1.6 and Geometry3D.get_closest_point_to_segment(q.position + Vector3.UP, m - d, aim).distance_to(q.position + Vector3.UP) < 1.5: hid.append(q); q.visible = false
 	cut = true; rigid = true; var t := 0.0; var du := 0.75
 	while t < du:
-		var k := t / du; var p := m.lerp(aim, k * k * 0.4 + k * 0.6); n.look_at_from_position(p, p + d); n.rotate_object_local(Vector3.RIGHT, PI / 2); shoulder = [p - d * 0.85 + side * 0.5 + Vector3.UP * 0.12, p + d * 1.5]; await get_tree().process_frame; t += get_process_delta_time()
+		var k := t / du; var p := m.lerp(aim, k * k * 0.4 + k * 0.6); spin += get_process_delta_time() * 40.0; n.global_transform = Transform3D(Basis.looking_at(d).rotated(d, spin), p); _stretch(wake, p - d * minf(2.5, p.distance_to(m)), p - d * 0.04); shoulder = [p - d * 0.24 + side * 0.4 + Vector3.UP * 0.055, p + d * 0.6]; await get_tree().process_frame; t += get_process_delta_time()
 	for q in hid: q.visible = true
-	rigid = false; n.queue_free(); burst(aim, 6, Color("ffd27a"), 3, 0.12, true)
+	rigid = false; n.queue_free(); wake.queue_free(); burst(aim, 6, Color("ffd27a"), 3, 0.12, true)
 
 func _burst_fire(id: int, aim: Vector3, n: int, spread: bool) -> void:
 	var a = rigs[id]; var gun: String = snap[id].gun; var snd: String = {"sniper": "big", "mg": "mg", "ak": "ak"}.get(gun, "shot")
@@ -716,12 +723,33 @@ func _burst_fire(id: int, aim: Vector3, n: int, spread: bool) -> void:
 		_tracer(m, aim + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * (0.45 if spread else 0.13)); await wait(0.09)
 	burst(aim, 6, Color("a08a66"), 2.6, 0.3)
 
+## Trazadora: una raya fina que cruza en un instante, con el centro casi blanco y la cola apagándose, y un hilo de humo que se deshace.
+const STREAK := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 col : source_color = vec4(1.0, 0.62, 0.25, 1.0); uniform float power = 3.0; uniform float fade = 1.0; uniform float width = 0.02;
+void vertex() { vec3 ax = normalize(MODEL_MATRIX[2].xyz); vec3 c = (MODEL_MATRIX * vec4(0.0, 0.0, VERTEX.z, 1.0)).xyz; vec3 s = normalize(cross(ax, CAMERA_POSITION_WORLD - c)); float w = max(width, 0.0011 * distance(c, CAMERA_POSITION_WORLD));
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(c + s * VERTEX.x * w, 1.0); }
+void fragment() { float e = 1.0 - abs(UV.x * 2.0 - 1.0); float l = pow(UV.y, 1.6) * smoothstep(1.0, 0.96, UV.y); ALBEDO = mix(col.rgb, vec3(1.0, 0.93, 0.8), e * e * UV.y) * power * e * l * fade; }"""
+func _streak(p: Dictionary) -> MeshInstance3D:
+	var n := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(2, 1); n.mesh = q; n.material_override = Kit.plain("streak", STREAK); for k in p: n.material_override.set_shader_parameter(k, p[k])
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 4.0; add_child(n); return n
+func _stretch(n: MeshInstance3D, a: Vector3, b: Vector3) -> void:          # de la cola a la punta
+	var z := b - a; var l := z.length(); n.visible = l > 0.02; if not n.visible: return
+	z /= l; var x := z.cross(Vector3.UP if absf(z.y) < 0.98 else Vector3.RIGHT).normalized(); n.global_transform = Transform3D(Basis(x, z.cross(x), z * l), (a + b) / 2.0)
 func _tracer(a: Vector3, b: Vector3) -> void:
-	if a.distance_to(b) < 0.3: return
-	var n := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.025, 0.025, 1.6); n.mesh = bm
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(4, 2.7, 1.1); n.material_override = m
-	add_child(n); n.look_at_from_position(a, b, Vector3.UP if absf((b - a).normalized().y) < 0.98 else Vector3.RIGHT)
-	var tw := create_tween(); tw.tween_property(n, "position", b, a.distance_to(b) / 95.0); tw.tween_callback(n.queue_free)
+	var l := a.distance_to(b); if l < 0.3: return
+	var d := (b - a) / l; var n := _streak({}); var long := minf(3.2, l * 0.6)
+	var sm := _streak({"col": Color(0.55, 0.56, 0.55), "power": 0.16, "width": 0.014}); _stretch(sm, a, b); var t2 := create_tween(); t2.tween_method(func(k: float): sm.material_override.set_shader_parameter("fade", k), 1.0, 0.0, 0.45); t2.tween_callback(sm.queue_free)
+	var go := func(x: float): _stretch(n, a + d * clampf(x - long, 0, l), a + d * minf(x, l))
+	go.call(0.6); var tw := create_tween(); tw.tween_method(go, 0.6, l + long, (l + long) / 170.0); tw.tween_callback(n.queue_free)
+## Bala de cobre torneada: culote, cuerpo y ojiva; punta hacia -Z.
+func _slug() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var pr := [[0.0, 0.0], [0.0068, 0.0], [0.0078, 0.005], [0.0078, 0.026], [0.0072, 0.034], [0.0058, 0.043], [0.0036, 0.051], [0.0014, 0.0555], [0.0, 0.0562]]; var m := 28
+	for i in pr.size() - 1:
+		for j in m:
+			var p := func(u: int, v: int) -> Vector3: var w := TAU * v / m; return Vector3(cos(w) * pr[u][0], sin(w) * pr[u][0], 0.028 - pr[u][1])
+			st.set_smooth_group(0 if i > 1 else i + 1); for q in [p.call(i, j), p.call(i + 1, j), p.call(i + 1, j + 1), p.call(i, j), p.call(i + 1, j + 1), p.call(i, j + 1)]: st.add_vertex(q)
+	st.generate_normals(); return st.commit()
 
 func _lob(a: Vector3, b: Vector3) -> void:
 	var n := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.2; n.mesh = sm

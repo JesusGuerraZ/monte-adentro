@@ -54,15 +54,15 @@ const LOOK := {
 	"dia": {"rot": [-58, -150], "sun": "fff3dc", "e": 3.3, "hor": "b9cfdb", "zen": "2f6bb0", "glow": 0.5, "cloud": 0.5, "amb": 0.85, "fog": "b9c8cf", "fd": 0.0012, "vd": 0.002, "exp": 1.05, "amb_snd": "dia"},
 	"noche": {"rot": [-46, -40], "sun": "8fb0e6", "e": 0.95, "hor": "1b2740", "zen": "070c1a", "glow": 0.12, "cloud": 0.5, "amb": 1.5, "fog": "1c2638", "fd": 0.003, "vd": 0.006, "exp": 1.5, "amb_snd": "noche"},
 	"lluvia": {"rot": [-52, -110], "sun": "a9bcc4", "e": 1.15, "hor": "7d8b8c", "zen": "4a5860", "glow": 0.1, "cloud": 0.2, "amb": 1.05, "fog": "7f8d8c", "fd": 0.006, "vd": 0.012, "exp": 1.2, "amb_snd": "selva"},
-	"niebla": {"rot": [-30, -120], "sun": "ffeedd", "e": 1.7, "hor": "cdd2d2", "zen": "9fb0ba", "glow": 0.45, "cloud": 0.3, "amb": 1.0, "fog": "c9cfcf", "fd": 0.011, "vd": 0.02, "exp": 1.0, "amb_snd": "paramo"},
+	"niebla": {"rot": [-30, -120], "sun": "ffeedd", "e": 1.7, "hor": "cdd2d2", "zen": "9fb0ba", "glow": 0.45, "cloud": 0.3, "amb": 1.0, "fog": "c9cfcf", "fd": 0.0045, "vd": 0.006, "exp": 0.95, "amb_snd": "paramo"},
 	"ocaso": {"rot": [-20, 118], "sun": "ffb070", "e": 3.4, "hor": "e8955a", "zen": "3a4478", "glow": 1.5, "cloud": 0.44, "amb": 0.7, "fog": "c79a7c", "fd": 0.0022, "vd": 0.006, "exp": 1.1, "amb_snd": "dia"}}
 func _light() -> void:
 	sun.rotation = Vector3(deg_to_rad(look.rot[0]), deg_to_rad(look.rot[1]), 0)
 	sun.light_color = Color(look.sun); sun.light_energy = look.e; sun.light_angular_distance = 0.6
-	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 80.0; sun.shadow_blur = 1.2; sun.light_volumetric_fog_energy = 1.6
+	sun.shadow_enabled = true; sun.shadow_opacity = 0.84; sun.directional_shadow_max_distance = 80.0; sun.shadow_blur = 1.2; sun.light_volumetric_fog_energy = 1.6
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
-	var fill := DirectionalLight3D.new(); fill.rotation = Vector3(deg_to_rad(-35), deg_to_rad(60), 0); fill.light_color = Color("a8c4dc"); fill.light_energy = 0.11 * look.e; fill.light_specular = 0.1; add_child(fill)
+	var fill := DirectionalLight3D.new(); fill.rotation = Vector3(deg_to_rad(-35), deg_to_rad(60), 0); fill.light_color = Color("a8c4dc"); fill.light_energy = 0.11 * look.e; fill.light_specular = 0.0; add_child(fill)
 	var sky := Sky.new(); var sm := ShaderMaterial.new(); sm.shader = Shader.new()
 	sm.shader.code = """shader_type sky;
 uniform sampler2D n : repeat_enable, filter_linear_mipmap; uniform vec3 hor; uniform vec3 zen; uniform float glow; uniform float cloud;
@@ -72,10 +72,10 @@ void sky() { float y = EYEDIR.y; vec3 c = mix(hor, zen, smoothstep(-0.02, 0.55, 
 	COLOR = c * 0.85; }"""
 	sm.set_shader_parameter("n", _noise_tex(false)); sm.set_shader_parameter("hor", Color(look.hor)); sm.set_shader_parameter("zen", Color(look.zen)); sm.set_shader_parameter("glow", look.glow); sm.set_shader_parameter("cloud", look.cloud); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky; env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = look.amb; env.ambient_light_sky_contribution = 0.75; env.ambient_light_color = Color("9fb4c0")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = look.amb * 1.35; env.ambient_light_sky_contribution = 0.75; env.ambient_light_color = Color("9fb4c0")
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = look.exp
 	env.ssao_radius = 1.4; env.ssao_intensity = 2.6; env.ssao_power = 1.6
-	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
+	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1; env.glow_hdr_luminance_cap = 4.0
 	env.fog_enabled = true; env.fog_light_color = Color(look.fog); env.fog_density = look.fd; env.fog_sky_affect = 0.0; env.fog_aerial_perspective = 0.35; env.fog_sun_scatter = 0.15
 	env.volumetric_fog_density = look.vd; env.volumetric_fog_albedo = Color("dfe0d6"); env.volumetric_fog_length = 70; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_ambient_inject = 0.1
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.22; env.adjustment_saturation = 1.22
@@ -146,7 +146,7 @@ func _patch(x0: float, z0: float, nx: int, nzz: int, st: float, drop: Callable) 
 
 var m_ground: ShaderMaterial
 func _ground() -> void:
-	m_ground = Kit.terrain(); m_ground.set_shader_parameter("damp", 1.0 if g.m.sky == "lluvia" else 0.0); if paramo: m_ground.set_shader_parameter("tint", Color(1.5, 1.15, 0.75))
+	m_ground = Kit.terrain(); m_ground.set_shader_parameter("damp", 1.0 if g.m.sky == "lluvia" else 0.0); if paramo: m_ground.set_shader_parameter("tint", Color(1.12, 1.08, 0.72))
 	_patch(-3, -3, int((MW + 6) / 0.25), int((MH + 6) / 0.25), 0.25, func(_x, _z): return 0.0)
 	_patch(-150, -150, 114, 112, 3.0, func(x, z): return -1.6 if x > -3 and x < MW + 3 and z > -3 and z < MH + 3 else -0.05)
 	if rv >= 0: _river()
@@ -210,11 +210,12 @@ func _props() -> void:
 		if paramo: n = ["frailejon", "frailejon", "@roca", "paja"][rng.randi() % 4]
 		push.call(n, B.xf(Vector3(q.x, height(q.x, q.y) - 0.1, q.y), Vector3(0, rng.randf() * 6, 0), Vector3.ONE * (rng.randf_range(0.95, 1.45) if near else rng.randf_range(1.2, 2.1))))
 	var leafs := {"tree1": "leaf_tree", "tree2": "leaf_tree", "tree3": "leaf_tree", "treefar": "leaf_tree", "palm": "leaf_palm", "banana": "leaf_banana", "coffee1": "leaf_coffee", "coffee2": "leaf_coffee", "fern": "leaf_fern", "frailejon": "leaf_frail", "paja": "leaf_paja"}
-	var m_trunk := Kit.surf({"fade": 1.0})
+	var m_trunk := Kit.surf({"fade": 2.0})
 	for s in lists:
 		if s[0] == "@": _scan(s, lists[s], keys[s])
 		elif leafs.has(s):
-			_multi(Kit.mesh("veg_%s_leaf" % s), Kit.leaf(leafs[s], 1.0), lists[s], keys[s], not s in ["fern", "paja"])
+			_multi(Kit.mesh("veg_%s_leaf" % s), Kit.leaf(leafs[s], 1.0), lists[s], keys[s], not (s in ["fern", "paja"] or s.begins_with("tree")))
+			if s in ["tree1", "tree2", "tree3"]: _multi(Kit.mesh("veg_treefar_leaf"), Kit.leaf("leaf_tree", 1.0), lists[s], keys[s]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY     # sombra con una copa ligera
 			if not s in ["fern", "paja"]: _multi(Kit.mesh("veg_" + s), m_trunk, lists[s], keys[s])
 		else: _multi(Kit.mesh("prop_" + s), m_solid, lists[s], keys[s])
 	for y in R.H: for x in R.W: if g.sym(Vector2i(x, y)) == "J": _jeep(Vector2i(x, y))
@@ -396,7 +397,7 @@ var rain: GPUParticles3D
 func _lamp(o: Vector3) -> void:
 	var b := B.new(); b.mat = 3; var k := Color("1f2320"); b.cyl(0.05, 0.08, 3.2, k, o + Vector3(0.6, 1.6, 0.6), Vector3.ZERO, 10); b.box(Vector3(0.34, 0.05, 0.34), k, o + Vector3(0.6, 3.55, 0.6)); add_child(b.node(m_arch))
 	var n := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.13; s.height = 0.3; n.mesh = s; var sm := StandardMaterial3D.new(); sm.emission_enabled = true; sm.emission = Color("ffc070"); sm.emission_energy_multiplier = 6.0; n.material_override = sm; n.position = o + Vector3(0.6, 3.35, 0.6); add_child(n)
-	var l := OmniLight3D.new(); l.light_color = Color("ffb765"); l.light_energy = 5.0; l.omni_range = 9.5; l.omni_attenuation = 1.3; l.position = o + Vector3(0.6, 3.1, 0.6); add_child(l)
+	var l := OmniLight3D.new(); l.light_color = Color("ffb765"); l.light_energy = 3.2; l.omni_range = 9.5; l.omni_attenuation = 1.3; l.position = o + Vector3(0.6, 3.1, 0.6); add_child(l)
 
 ## Fuego persistente en una estación inutilizada
 func burn(p: Vector2i) -> void:

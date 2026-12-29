@@ -1,5 +1,5 @@
 extends Node
-## Audio propio (tools/audio.py): efectos, ambiente y música con fundido.
+## Grabaciones CC0 (tools/sonido.py) y efectos propios (tools/audio.py): efectos con variaciones, ambiente y música con fundido.
 const SR := 32000
 static var bank := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -9,8 +9,18 @@ var mus: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.
 var now := ""
 var lp: AudioEffectLowPassFilter
 
-static func wav(n: String, loop := false) -> AudioStreamWAV:
+static func wav(n: String, loop := false) -> AudioStream:
 	if not bank.has(n):
+		for q in ["%s.mp3", "%s0.wav", "%s.wav"]:
+			var p: String = "res://assets/audio/" + q % n
+			if not ResourceLoader.exists(p): continue
+			var r: AudioStream = load(p)
+			if q == "%s.mp3": r.loop = loop
+			elif q == "%s0.wav":                             # varias tomas: nunca repite la misma dos veces seguidas
+				var k := 1; var z := AudioStreamRandomizer.new(); z.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS; z.add_stream(-1, r)
+				while ResourceLoader.exists("res://assets/audio/%s%d.wav" % [n, k]): z.add_stream(-1, load("res://assets/audio/%s%d.wav" % [n, k])); k += 1
+				r = z
+			bank[n] = r; return r
 		var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = SR; s.data = FileAccess.get_file_as_bytes("res://assets/snd_%s.dat" % n)
 		if loop: s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = s.data.size() / 2
 		bank[n] = s
@@ -38,7 +48,8 @@ func muffle(d := 1.4) -> void:
 	lp.cutoff_hz = 420; create_tween().set_ignore_time_scale(true).tween_property(lp, "cutoff_hz", 20000.0, d).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 
 func hit(n: String, db := -6.0, pitch := 1.0) -> void:
-	if n == "step": n += str(randi() % 3); db += 2
+	if n == "step": db += 2
+	if n == "ric": n = "whiz"
 	for p in pool:
 		if not p.playing:
 			p.stream = wav(n); p.volume_db = db; p.pitch_scale = pitch * randf_range(0.95, 1.05); p.play()

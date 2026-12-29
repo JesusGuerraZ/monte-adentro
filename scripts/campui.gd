@@ -153,49 +153,84 @@ func custom(u: Dictionary) -> void:
 	clear(); dim(0.86); editor = Editor.new(self, u); add_child(editor)
 
 class Editor extends Control:
-	## Vista previa en 3D a la izquierda, rasgos a la derecha. Todo cambio se ve al instante.
+	## Soldado en grande a la izquierda; a la derecha, miniaturas y colores por pestaña. Todo cambio se ve al instante.
 	const Look = preload("res://scripts/look.gd")
 	const Rig = preload("res://scripts/rig.gd")
-	const FACE := ["face", "tone", "hair", "hcol", "beard", "head", "specs", "paint"]
-	var ui; var u: Dictionary; var rig; var vp := SubViewport.new(); var cam := Camera3D.new(); var rows := {}; var spin := 0.35; var near := 1.0; var near_to := 1.0; var drag := false; var before: Dictionary; var kit_l: Label; var kit_d: Label; var ow: Array
+	const TABS := [["Rostro", ["face", "tone", "beard", "paint"]], ["Cabeza", ["hair", "hcol", "head", "specs"]], ["Equipo", ["camo", "vest", "gun", "kit"]]]
+	const SW := {"tone": 0, "hcol": 0, "vest": 0, "gun": 0}      # rasgos que se eligen por color
+	var ui; var u: Dictionary; var rig; var vp := SubViewport.new(); var cam := Camera3D.new(); var spin := 0.35; var near := 1.0; var near_to := 1.0; var drag := false; var before: Dictionary; var ow: Array
+	var tab := 0; var tabs := []; var opts := {}; var panel := VBoxContainer.new(); var tv := SubViewport.new(); var tcam := Camera3D.new(); var job := 0
 	func _init(p, who: Dictionary) -> void: ui = p; u = who; before = u.look.duplicate(); set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	func _ready() -> void:
-		var hud = ui.hud; var svc := SubViewportContainer.new(); svc.stretch = true; svc.position = Vector2(60, 90); svc.size = Vector2(700, 740); add_child(svc); svc.add_child(vp); svc.gui_input.connect(_drag)
-		vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_4X; var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("323c33"); env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c2ccd4"); env.ambient_light_energy = 0.75; env.ssao_enabled = true; cam.environment = env; vp.add_child(cam)
-		for q in [[Vector3(-0.6, 0.7, 0), 2.6, "ffe9cf"], [Vector3(-0.3, -2.4, 0), 1.3, "a8c8e8"]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_energy = q[1]; l.light_color = Color(q[2]); l.shadow_enabled = q[1] > 2; vp.add_child(l)
-		var fl := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.75; cy.bottom_radius = 0.8; cy.height = 0.08; fl.mesh = cy; fl.position.y = -0.04; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("0d110d"); fl.material_override = fm; vp.add_child(fl)
-		var t: Label = ui.label("%s, %s" % [Camp.RANKS[Camp.tier(u)], hud.CLASS_NAMES[u.cls].to_lower()], 20, W.GOLD); t.position = Vector2(60, 40); add_child(t)
-		var tip: Label = ui.label("Arrastra para girar  ·  rueda para acercar", 15, Color(W.PAPER, 0.6)); tip.position = Vector2(60, 838); add_child(tip)
-		var v := VBoxContainer.new(); v.position = Vector2(800, 34); v.size = Vector2(740, 830); v.add_theme_constant_override("separation", 5); add_child(v)
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h); _edit(h, "Nombre", "name", 26, 400); _edit(h, "Apodo", "nick", 12, 230)
-		for f in Look.FIELDS: rows[f[0]] = _row(v, f[1], func(d): _step(f[0], d))
-		ow = [""] + Camp.d.kits.filter(func(k): return not Camp.d.roster.any(func(o): return o.uid != u.uid and o.kit == k)); kit_l = _row(v, "Accesorio", func(d): u.kit = ow[posmod(ow.find(u.kit) + d, ow.size())]; hud.main.sfx.hit("ui"); _show())
-		kit_d = ui.label("", 16, W.BLUE, 720); v.add_child(kit_d)
-		var b := HBoxContainer.new(); b.add_theme_constant_override("separation", 10); v.add_child(b)
-		for q in [["Listo", func(): _close(0), true], ["Al azar", _random, false], ["Deshacer", func(): u.look = before.duplicate(); _build(), false], ["Anterior", func(): _close(-1), false], ["Siguiente", func(): _close(1), false]]:
-			var x: Button = hud.btn(Button.new(), q[0], 19, q[2]); x.custom_minimum_size = Vector2(134, 50); x.pressed.connect(q[1]); b.add_child(x)
-		_build()
+		var hud = ui.hud; var svc := SubViewportContainer.new(); svc.stretch = true; svc.position = Vector2(0, 0); svc.size = Vector2(770, 900); add_child(svc); svc.add_child(vp); svc.gui_input.connect(_drag)
+		_stage(vp, cam, true); _stage(tv, tcam, false); tv.size = Vector2i(208, 208); tv.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(tv)
+		var t: Label = ui.label("%s, %s" % [Camp.RANKS[Camp.tier(u)], hud.CLASS_NAMES[u.cls].to_lower()], 22, W.GOLD); t.position = Vector2(48, 34); add_child(t)
+		var tip: Label = ui.label("Arrastra para girar  ·  rueda para acercar", 16, Color(W.PAPER, 0.7)); tip.position = Vector2(48, 850); add_child(tip)
+		var v := VBoxContainer.new(); v.position = Vector2(800, 30); v.size = Vector2(752, 840); v.add_theme_constant_override("separation", 12); add_child(v)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h); _edit(h, "Nombre", "name", 26, 440); _edit(h, "Apodo", "nick", 12, 300)
+		var tb := HBoxContainer.new(); tb.add_theme_constant_override("separation", 8); v.add_child(tb)
+		for i in TABS.size(): var x: Button = hud.btn(Button.new(), TABS[i][0], 22); x.custom_minimum_size = Vector2(245, 48); x.pressed.connect(func(): hud.main.sfx.hit("ui"); _tab(i)); tb.add_child(x); tabs.append(x)
+		panel.custom_minimum_size.y = 602; panel.add_theme_constant_override("separation", 6); v.add_child(panel)
+		ow = [""] + Camp.d.kits.filter(func(k): return not Camp.d.roster.any(func(o): return o.uid != u.uid and o.kit == k))
+		var b := HBoxContainer.new(); b.add_theme_constant_override("separation", 9); v.add_child(b)
+		for q in [["Listo", func(): _close(0), true], ["Al azar", _random, false], ["Deshacer", func(): u.look = before.duplicate(); _build(); _tab(tab), false], ["Anterior", func(): _close(-1), false], ["Siguiente", func(): _close(1), false]]:
+			var x: Button = hud.btn(Button.new(), q[0], 19, q[2]); x.custom_minimum_size = Vector2(143, 50); x.pressed.connect(q[1]); b.add_child(x)
+		_build(); _tab(0)
+	func _stage(v: SubViewport, c: Camera3D, big: bool) -> void:
+		v.own_world_3d = true; v.msaa_3d = Viewport.MSAA_4X; var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("1c231e") if big else Color("333d35"); env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("b9c6cf"); env.ambient_light_energy = 0.55; env.ssao_enabled = big; env.adjustment_enabled = true; env.adjustment_contrast = 1.12; c.environment = env; v.add_child(c)
+		for q in [[Vector3(-0.55, 0.75, 0), 2.5, "ffe8cc"], [Vector3(-0.35, 2.75, 0), 2.2, "a9cdf0"], [Vector3(-0.2, -1.0, 0), 0.5, "cfe0d0"]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_energy = q[1]; l.light_color = Color(q[2]); l.shadow_enabled = q[1] > 1.0; l.light_specular = 0.6; v.add_child(l)
+		if big:
+			var bg := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(14, 9); bg.mesh = qm; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.colors = PackedColorArray([Color("56655a"), Color("161c18")]); gt.gradient = gr; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.42); gt.fill_to = Vector2(0.5, 0.95); m.albedo_texture = gt; bg.material_override = m; bg.position = Vector3(0, 1.4, -3.2); v.add_child(bg)
+			var fl := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.75; cy.bottom_radius = 0.8; cy.height = 0.08; cy.radial_segments = 96; fl.mesh = cy; fl.position.y = -0.04; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("171c17"); fm.roughness = 0.5; fl.material_override = fm; v.add_child(fl)
 	func _edit(h: Control, t: String, k: String, n: int, w: float) -> void:
 		var v := VBoxContainer.new(); v.add_child(ui.label(t, 15, Color(W.PAPER, 0.65))); var e := LineEdit.new(); e.text = u[k]; e.max_length = n; e.custom_minimum_size = Vector2(w, 42); e.add_theme_font_size_override("font_size", 21); e.add_theme_stylebox_override("normal", ui.hud.style(Color("262d21"), W.GOLD, 3, 8)); v.add_child(e); h.add_child(v)
 		e.text_changed.connect(func(s: String): if s.strip_edges(): u[k] = s.strip_edges())
 		e.text_submitted.connect(func(_s): e.release_focus())
-	func _row(v: Control, t: String, f: Callable) -> Label:
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); var a: Label = ui.label(t, 20, Color(W.PAPER, 0.8)); a.custom_minimum_size.x = 220; h.add_child(a); var l: Label = ui.label("", 20); l.custom_minimum_size.x = 330; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		for q in [["‹", -1], ["›", 1]]:
-			var b: Button = ui.hud.btn(Button.new(), q[0], 28); b.custom_minimum_size = Vector2(60, 38); b.add_theme_constant_override("line_spacing", 0); b.pressed.connect(func(): f.call(q[1])); h.add_child(b)
-			if q[1] < 0: h.add_child(l)
-		return l
-	func _step(k: String, d: int) -> void:
-		if not Look.usable(u.look, k): ui.hud.main.sfx.hit("no"); return
-		u.look[k] = posmod(u.look[k] + d, Look.count(u.look, k)); near_to = 1.0 if k in FACE else 0.0; ui.hud.main.sfx.hit("ui"); _build()
+	func _box(on: bool, c := Color("20271f")) -> StyleBoxFlat:
+		var b := StyleBoxFlat.new(); b.bg_color = c; b.set_corner_radius_all(5); b.set_border_width_all(4 if on else 1); b.border_color = W.GOLD if on else Color(W.PAPER, 0.18); b.set_content_margin_all(3); return b
+	func _paint() -> void:
+		for k in opts:
+			for i in opts[k].size():
+				var on: bool = (ow[i] == u.kit) if k == "kit" else u.look[k] == i; var c: Color = _color(k, i) if SW.has(k) else Color("20271f")
+				for q in ["normal", "hover", "pressed", "focus"]: opts[k][i].add_theme_stylebox_override(q, _box(on, c.lightened(0.08) if q == "hover" else c))
+	func _color(k: String, i: int) -> Color:
+		if k == "tone": return Color("d9a383").lerp(Color("4a2a1c"), Look.TONES[i])
+		return Color(Look.HCOL[i]).lightened(0.06) if k == "hcol" else Color(Look.VEST[i] if k == "vest" else (Look.GUN[i] if Look.GUN[i] else "24262a"))
+	func _tab(i: int) -> void:
+		tab = i; near_to = 0.0 if i == 2 else 1.0; opts = {}; for c in panel.get_children(): c.queue_free()
+		for j in tabs.size(): tabs[j].modulate = Color.WHITE if j == i else Color(1, 1, 1, 0.55)
+		for k in TABS[i][1]:
+			if k != "kit" and not Look.usable(u.look, k): continue
+			var title: String = "Accesorio" if k == "kit" else Look.FIELDS.filter(func(f): return f[0] == k)[0][1]; var n: int = ow.size() if k == "kit" else Look.count(u.look, k); var big: bool = not SW.has(k) and k != "kit"; opts[k] = []
+			var hd: Label = ui.label(title, 18, Color(W.PAPER, 0.8)); panel.add_child(hd); var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); panel.add_child(row)
+			for j in n:
+				var b := Button.new(); b.custom_minimum_size = Vector2(100, 100) if big else Vector2(100, 46); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.tooltip_text = R.KITS[ow[j]][1] if k == "kit" else Look.shown_at(u.look, k, j)
+				if k == "kit": b.text = R.KITS[ow[j]][0]; b.custom_minimum_size.x = 0; b.add_theme_font_size_override("font_size", 16)
+				b.pressed.connect(func(): _pick(k, j)); row.add_child(b); opts[k].append(b)
+			if k == "kit": panel.add_child(ui.label(R.KITS[u.kit][1] if u.kit else ("Elige uno de los que tienes." if ow.size() > 1 else "Compra accesorios en el Taller y repártelos aquí."), 16, W.BLUE, 720))
+		_paint(); _thumbs()
+	## Retrata cada opción con el aspecto actual, una por cuadro.
+	func _thumbs() -> void:
+		job += 1; var me := job; for c in tv.get_children(): if c is Rig: c.visible = false
+		var list := []; for k in opts: if not SW.has(k) and k != "kit": for i in opts[k].size(): list.append([k, i, opts[k][i]])
+		for q in list:
+			var l: Dictionary = u.look.duplicate(); l[q[0]] = q[1]; if q[0] == "hair": l.head = Look.HEAD.size() - 1
+			var r = Rig.new(u.cls, u.uid, "", l); r.base = 0.0; r.posed = true; r.face_y = 0.42; r.rotation.y = 0.42; tv.add_child(r); var body: bool = q[0] == "camo"
+			tcam.fov = 24; tcam.look_at_from_position(Vector3(0, 1.35, 3.1) if body else Vector3(0, 1.72, 1.12), Vector3(0, 1.22, 0) if body else Vector3(0, 1.70, 0)); tv.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await get_tree().process_frame; tv.render_target_update_mode = SubViewport.UPDATE_ONCE; await RenderingServer.frame_post_draw; await get_tree().process_frame
+			if is_instance_valid(q[2]) and me == job: q[2].icon = ImageTexture.create_from_image(tv.get_texture().get_image())
+			r.queue_free(); if me != job or not is_inside_tree(): return
+			await get_tree().process_frame; if me != job or not is_inside_tree(): return
+	func _pick(k: String, i: int) -> void:
+		ui.hud.main.sfx.hit("ui")
+		if k == "kit": u.kit = ow[i]; _tab(tab); return
+		u.look[k] = i; near_to = 0.0 if k in ["camo", "vest", "gun"] else 1.0; _build(); _paint(); _thumbs()
 	func _random() -> void:
-		var r := RandomNumberGenerator.new(); r.randomize(); u.look = Look.roll(r, u.look.sex); ui.hud.main.sfx.hit("ui"); _build()
+		var r := RandomNumberGenerator.new(); r.randomize(); u.look = Look.roll(r, u.look.sex); ui.hud.main.sfx.hit("ui"); _build(); _tab(tab)
 	func _build() -> void:
 		if rig: rig.queue_free()
-		rig = Rig.new(u.cls, u.uid, "", u.look); rig.base = 0.0; rig.face_y = spin; rig.rotation.y = spin; vp.add_child(rig); _show()
-	func _show() -> void:
-		for k in rows: rows[k].text = Look.shown(u.look, k) if Look.usable(u.look, k) else "No disponible"
-		kit_l.text = R.KITS[u.kit][0]; kit_d.text = R.KITS[u.kit][1] if u.kit else (("Los demás ya llevan los accesorios que tienes." if Camp.d.kits else "Compra accesorios en el Taller y repártelos aquí.") if ow.size() < 2 else "Elige uno de los que tienes.")
+		rig = Rig.new(u.cls, u.uid, "", u.look); rig.base = 0.0; rig.face_y = spin; rig.rotation.y = spin; vp.add_child(rig)
 	func _drag(e: InputEvent) -> void:
 		if e is InputEventMouseButton:
 			if e.button_index == MOUSE_BUTTON_LEFT: drag = e.pressed
@@ -203,9 +238,9 @@ class Editor extends Control:
 		elif e is InputEventMouseMotion and drag: spin += e.relative.x * 0.01
 	func _process(dt: float) -> void:
 		near = lerpf(near, near_to, 1.0 - exp(-dt * 7.0)); rig.face_y = spin; cam.fov = 26
-		cam.look_at_from_position(Vector3(0, 1.25, 4.9).lerp(Vector3(0, 1.70, 1.35), near), Vector3(0, 0.95, 0).lerp(Vector3(0, 1.66, 0), near))
+		cam.look_at_from_position(Vector3(0, 1.2, 4.6).lerp(Vector3(0, 1.68, 1.75), near), Vector3(0, 0.96, 0).lerp(Vector3(0, 1.58, 0), near))
 	func _close(d: int) -> void:
-		Camp.save(); ui.hud.main.sfx.hit("ok"); set_process(false); await ui.hud.main._portraits()
+		job += 1; Camp.save(); ui.hud.main.sfx.hit("ok"); set_process(false); await ui.hud.main._portraits()
 		if d: var r: Array = Camp.d.roster; ui.custom(r[posmod(r.find(u) + d, r.size())])
 		else: ui.hub(1)
 

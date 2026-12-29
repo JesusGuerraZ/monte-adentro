@@ -222,4 +222,4 @@ if __name__ == "__main__":
             save(f"cara_{sex}{i}", p, normals(p, vi), BT, G, BF[hd]); clothes(b, f"ojos_{sex}{i}", "high-poly", v); clothes(b, f"cejas_{sex}{i}", BROW[sex][i], v)
             if sex == "m": clothes(b, f"vello_bigote{i}", "rehmanpolanski_moustache_viking", v); clothes(b, f"vello_barba{i}", "grinsegold_beard_sigmund_wip", v)
         for h in (("short01", "short02", "short04", "afro01") if sex == "m" else ("bob01", "ponytail01", "braid01", "short03", "afro01", "rehmanpolanski_hair_bun_brown")): clothes(b, f"pelo_{sex}_{h[:9].rstrip('_')}", h)
-        clothes(b, f"zapatos_{sex}", "shoes01")
+        clothes(b, f"zapatos_{sex}", "shoes01"); clothes(b, f"gorra_{sex}", "toigo_maga_hat")
