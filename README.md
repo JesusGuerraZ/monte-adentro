@@ -7,7 +7,7 @@ Juego táctico por turnos en 3D, inspirado en XCOM 2 y ambientado en una provinc
 Descarga la última versión en [Releases](../../releases):
 
 - **macOS:** descomprime `MonteAdentro-mac.zip`. La app no está notarizada por Apple; si macOS la bloquea, autorízala en Ajustes del Sistema > Privacidad y seguridad.
-- **Windows:** abre `MonteAdentro.exe`. Aún no se ha probado en un equipo real.
+- **Windows:** descarga `MonteAdentro-windows.zip`, extrae la carpeta y abre `MonteAdentro.exe`. No hace falta instalar Godot. El `.exe` suelto trae lo mismo en un solo archivo, pero no está firmado y Windows puede bloquearlo.
 
 Desde el código, con Godot 4.8: `godot --path .`
 
