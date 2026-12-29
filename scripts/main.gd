@@ -120,7 +120,7 @@ func _make_ring() -> void:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(2.2, 1.5, 0.35); ring.material_override = m; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ring)
 
 func _rig(u: Dictionary) -> void:
-	var r := Rig.new(u.cls, u.id, u.skin)
+	var r := Rig.new(u.cls, u.id, u.skin, u.look)
 	r.position = world.at(u.pos)
 	r.face_y = PI / 2 if u.side != "gue" else -PI / 2
 	if g.m.tipo == "defensa" and u.side == "gue": r.face_y = atan2(14 - u.pos.x, 12 - u.pos.y)
@@ -128,19 +128,22 @@ func _rig(u: Dictionary) -> void:
 	add_child(r); rigs[u.id] = r
 
 const SKINS := ["asalto", "explosivos", "enfermera", "tirador", "asalto2", "tirador2", "civil0", "civil1", "combatiente", "explorador", "ametralladorista", "comandante", "patrullero", "sicario", "capataz", "contador"]
+static var face_of := {}      # soldado -> apariencia con la que se hizo su retrato
 func _portraits() -> void:
-	if faces.size() > SKINS.size(): return
+	var list := []                                    # [clave, clase, piel, apariencia]
+	for k in SKINS: if not faces.has(k): list.append([k, k.trim_suffix("2") if not k.begins_with("civil") else "civil", k, {}])
+	for u in Camp.d.roster: var h := hash([u.cls, u.look]); if face_of.get(Camp.face(u)) != h: face_of[Camp.face(u)] = h; list.append([Camp.face(u), u.cls, "", u.look])
+	if list.is_empty(): return
 	var vp := SubViewport.new(); vp.size = Vector2i(320, 260); vp.own_world_3d = true; vp.transparent_bg = false; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.msaa_3d = Viewport.MSAA_4X
 	add_child(vp)
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("4a5a48"); env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c8d2d0"); env.ambient_light_energy = 0.7
-	var c := Camera3D.new(); c.environment = env; c.fov = 24; vp.add_child(c); c.look_at_from_position(Vector3(-100 + 0.5, 1.74, 1.5), Vector3(-100, 1.63, 0)); c.current = true
+	var c := Camera3D.new(); c.environment = env; c.fov = 19; vp.add_child(c); c.look_at_from_position(Vector3(-100 + 0.42, 1.70, 1.5), Vector3(-100, 1.655, 0)); c.current = true
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.6, 0.7, 0); l.light_energy = 2.6; vp.add_child(l)
-	for k in SKINS:
-		if faces.has(k): continue
-		var r := Rig.new(k if not k.begins_with("civil") else "civil", 0, k); r.base = 0.0; r.position.x = -100; vp.add_child(r)
+	for q in list:
+		var r := Rig.new(q[1], 0, q[2], q[3]); r.base = 0.0; r.position.x = -100; vp.add_child(r)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		faces[k] = ImageTexture.create_from_image(vp.get_texture().get_image())
+		faces[q[0]] = ImageTexture.create_from_image(vp.get_texture().get_image())
 		vp.remove_child(r); r.queue_free()
 	faces["francotirador"] = faces["explorador"]
 	vp.queue_free()

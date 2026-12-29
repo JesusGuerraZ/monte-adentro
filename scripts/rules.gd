@@ -50,6 +50,10 @@ const PERKS := {
 	"pulso": ["tirador", 2, "Pulso frío", "Tiro certero se recarga en 1 turno."], "vigia": ["tirador", 2, "Vigía", "Su fuego de reacción no pierde puntería."],
 	"curtido": ["", 3, "Curtido", "+2 de vida."], "ojo": ["", 3, "Buen ojo", "+8 de puntería."]}
 
+## Accesorios: uno por soldado. [nombre, efecto, precio en el taller]
+const KITS := {"": ["Sin accesorio", "Espacio libre.", 0], "placas": ["Placas pesadas", "+2 de vida y -1 de movilidad.", 20], "cargador": ["Proveedor largo", "+2 disparos por cargador.", 15],
+	"botiquin": ["Botiquín de bolsillo", "Permite curar 4 una vez. Lo puede llevar cualquiera.", 20], "fumigena": ["Granada de humo", "+1 granada de humo. La puede llevar cualquiera.", 15], "megafono": ["Megáfono", "+12 a intimar rendición.", 15], "botas": ["Botas ligeras", "+1 de movilidad y -1 de vida.", 20]}
+
 const ABIL := {
 	"shoot": {"name": "Disparar", "cost": 1, "target": "enemy", "desc": "Dispara al objetivo. Termina el turno del soldado."},
 	"overwatch": {"name": "Vigilancia", "cost": 1, "target": "self", "desc": "Dispara al primer enemigo que se mueva a la vista. Termina el turno."},
@@ -109,7 +113,7 @@ func _init(seed_value := 0, diff := 1, mission := 0, cfg := {}) -> void:
 	for row in m.map: tiles.append(row.split(""))
 	var sq: Array = cfg.get("squad", SQUAD)
 	for i in mini(sq.size(), m.start.size()):
-		var q: Dictionary = sq[i]; var u := _unit("mil", q.cls, q.name, q.nick, m.start[i], {"perks": q.get("perks", []), "skin": q.get("skin", q.cls), "uid": q.get("uid", i)})
+		var q: Dictionary = sq[i]; var u := _unit("mil", q.cls, q.name, q.nick, m.start[i], {"perks": q.get("perks", []), "skin": q.get("skin", q.cls), "uid": q.get("uid", i), "look": q.get("look", {}), "kit": q.get("kit", "")})
 		if upg.has("chalecos"): u.max += 1; u.hp += 1
 		if upg.has("miras"): u.aim += 5
 		if diff == 0: u.aim += 10; u.max += 1; u.hp += 1
@@ -165,7 +169,7 @@ func _unit(s: String, cls: String, n: String, nick: String, p: Vector2i, extra :
 		"aim": c.aim, "mob": c.mob, "dmg": c.dmg, "clip": c.clip, "ammo": c.clip, "gun": c.gun, "ap": 2,
 		"frag": c.get("frag", 0), "medkit": c.get("medkit", 0), "smoke": c.get("smoke", 0),
 		"state": "ok", "ow": false, "hunk": false, "supp": -1, "supp_by": -1, "bleed": 0, "cd": {},
-		"pod": 0, "active": s != "gue", "way": [], "wi": 0, "asked": false, "kills": 0, "perks": [], "skin": cls, "uid": -1, "npc": false, "grave": false, "idle": 0, "caps": 0}
+		"pod": 0, "active": s != "gue", "way": [], "wi": 0, "asked": false, "kills": 0, "perks": [], "skin": cls, "uid": -1, "npc": false, "grave": false, "idle": 0, "caps": 0, "look": {}, "kit": ""}
 	u.merge(extra, true)
 	if has(u, "lanza"): u.mob += 1
 	if has(u, "polvorin"): u.frag += 1
@@ -173,6 +177,12 @@ func _unit(s: String, cls: String, n: String, nick: String, p: Vector2i, extra :
 	if has(u, "cortina"): u.smoke += 1
 	if has(u, "ojo"): u.aim += 8
 	for k in ["blindaje", "curtido"]: if has(u, k): u.hp += 2; u.max += 2
+	match u.kit:
+		"placas": u.hp += 2; u.max += 2; u.mob -= 1
+		"cargador": u.clip += 2; u.ammo += 2
+		"botiquin": u.medkit += 1
+		"fumigena": u.smoke += 1
+		"botas": u.mob += 1; u.hp -= 1; u.max -= 1
 	units.append(u)
 	return u
 
@@ -319,6 +329,7 @@ func surrender_chance(a: Dictionary, t: Dictionary) -> Dictionary:
 	var parts := [["Base", 20]]
 	if t.cls == "contador": parts.append(["Desarmado", 20])
 	if has(a, "presencia"): parts.append(["Voz de mando", 15])
+	if a.kit == "megafono": parts.append(["Megáfono", 12])
 	if has(a, "humanitaria"): parts.append(["Humanitaria", 25])
 	if dist(a.pos, t.pos) < 2.3: parts.append(["A quemarropa", 15])
 	var hurt := roundi(50.0 * (t.max - t.hp) / t.max)
@@ -388,6 +399,8 @@ func abilities(u: Dictionary) -> Array:
 	if u.cls == "asalto": out.append("charge")
 	if u.cls == "explosivos": out.append_array(["suppress", "disarm"])
 	if u.cls == "enfermera": out.append_array(["heal", "smoke"])
+	elif u.kit == "botiquin": out.append("heal")
+	elif u.kit == "fumigena": out.append("smoke")
 	if u.cls == "tirador": out.append("deadeye")
 	if CLASSES[u.cls].has("frag"): out.append("frag")
 	if m.tipo == "desminado" and u.cls != "explosivos": out.append("disarm")

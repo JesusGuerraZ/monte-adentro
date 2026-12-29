@@ -25,190 +25,96 @@ def weights(m):
         else: W[i, 0] = body[i]; W[i, 1] = 1 - body[i]
     b = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, b, 1); return b, w / w.sum(1, keepdims=True)
 
-SK = {"a": "a87450", "b": "5b3827", "c": "6f4730", "d": "9a6846", "e": "b08058", "f": "7d5238", "g": "8c5c3e"}
-P = {  # piel, tela, material, chaleco, mochila, bota
- "asalto": ("d", CAMO, "4d5238", "474c33", "1b1916"), "explosivos": ("b", CAMO, "4d5238", "454a31", "1b1916"),
- "enfermera": ("c", CAMO, "50553b", "4a4f36", "1b1916"), "tirador": ("a", CAMO, "4a4f35", "4a4a30", "1b1916"),
- "combatiente": ("g", CLOTH, "3c3326", "4e4029", "20261c"), "explorador": ("f", CLOTH, "423927", "54452c", "20261c"),
- "ametralladorista": ("d", CLOTH, "352e24", "4a3e2a", "20261c"), "comandante": ("a", CLOTH, "30291f", "3f3526", "191613"),
- "patrullero": ("e", CLOTH, "23262a", "2b2d2a", "15130f"), "sicario": ("d", CLOTH, "1c1c1e", "2a2522", "14110f"), "capataz": ("a", CLOTH, "3a2a1c", "2e2a22", "20140c"), "contador": ("e", CLOTH, "", "", "15110e"),
- "asalto2": ("b", CAMO, "4d5238", "474c33", "1b1916"), "tirador2": ("c", CAMO, "4a4f35", "4a4a30", "1b1916"),
- "civil0": ("g", CLOTH, "", "", "2a1d15"), "civil1": ("e", CLOTH, "", "", "33241a")}
+VEST = 16   # tela que toma el color elegido en el juego
+P = {  # material, chaleco, mochila, bota
+ "asalto": (CAMO, "808080", "474c33", "2a251f"), "explosivos": (CAMO, "808080", "454a31", "2a251f"), "enfermera": (CAMO, "808080", "4a4f36", "2a251f"), "tirador": (CAMO, "808080", "4a4a30", "2a251f"),
+ "combatiente": (CLOTH, "3c3326", "4e4029", "20261c"), "explorador": (CLOTH, "423927", "54452c", "20261c"), "ametralladorista": (CLOTH, "352e24", "4a3e2a", "20261c"), "comandante": (CLOTH, "30291f", "3f3526", "191613"),
+ "patrullero": (CLOTH, "23262a", "2b2d2a", "15130f"), "sicario": (CLOTH, "1c1c1e", "2a2522", "14110f"), "capataz": (CLOTH, "3a2a1c", "2e2a22", "20140c")}
+def scarf(c): return {"patrullero": "d6d1c2", "sicario": "1b1b1d", "capataz": "7a1616"}.get(c, "c05a22")
 
-FEM = {"asalto", "enfermera", "civil0"}
-TOP = {"patrullero": ("2d3236", "2a2d26", "d6d1c2"), "sicario": ("6b2430", "26324a", "1b1b1d"), "capataz": ("4a4436", "2f2a22", "7a1616")}   # camisa, pantalón, distintivo
-def cap_of(c): return TOP[c][0] if c in TOP else "6a5d3a"
-def scarf(c): return TOP[c][2] if c in TOP else "c05a22"
-
-def head(cls):
-    s = Sculpt((-.29, 1.46, -.29), (.29, 1.98, .27), .0025); s.tag = "head"
-    skin = SK[P[cls][0]]; fem = cls in FEM; sk = tuple(int(skin[i:i + 2], 16) / 255 for i in (0, 2, 4))
-    dk = tuple(c * .72 for c in sk); lip = (sk[0] * .86, sk[1] * .70, sk[2] * .70); K = dict(mat=SKIN)
-    s.cap((0, 1.47, -.022), (0, 1.62, -.008), .056 if fem else .064, .05 if fem else .058, skin, sq=(1, 1), **K)
-    if not fem: s.ell((0, 1.578, .043), (.012, .016, .012), skin, k=.02, **K)
-    s.ell((0, 1.727, -.01), (.077, .094, .094), skin, k=.03, **K)
-    s.ell((0, 1.668, .024), (.056 if fem else .062, .06, .062), skin, k=.035, **K)
-    s.ell((0, 1.622, .062), (.019 if fem else .026, .017, .019), skin, k=.03, **K)
-    for x in (-1, 1):
-        s.ell((x * .043, 1.682, .052), (.026, .027, .024), skin, k=.03, **K)
-        s.cap((x * .012, 1.738, .087), (x * .05, 1.737, .068), .0095 if not fem else .007, .008, skin, k=.018, **K)
-        s.ell((x * .031, 1.716, .092), (.0185, .0105, .011), op="sub", k=.012)
-        s.ell((x * .031, 1.7155, .0735), (.0152, .0152, .0152), "e9e4da", EYE)
-        def lid(px, py, pz, x=x):
-            dx, dy, dz = px - x * .031, py - 1.7155, pz - .0735; q = np.sqrt(dx * dx + dy * dy + dz * dz)
-            op = (.0062 if not fem else .0068) * np.sqrt(np.clip(1 - (dx / .0158) ** 2, 0, 1)) - np.abs(dy - .0004)
-            return np.maximum(q - .0171, np.where(dz > 0, op, -1))
-        s.add(lid, (x * .031 - .019, 1.697, .054), (x * .031 + .019, 1.734, .092), dk, SKIN, k=.0015)
-        s.cap((x * .014, 1.7435, .096), (x * .052, 1.7445, .078), .0062 if not fem else .0042, .003, "17100c", HAIR, k=.002)
-        s.ell((x * .079, 1.705, -.008), (.0085, .028, .017), skin, R=rot(0, x * .35, 0), k=.006, **K)
-        s.ell((x * .012, 1.688, .099), (.0085, .0075, .0095), skin, k=.008, **K)
-        s.ell((x * .0075, 1.6825, .103), (.0038, .003, .005), dk, SKIN, op="paint")
-    s.cap((0, 1.735, .084), (0, 1.695, .108), .0075, .0095, skin, k=.014, **K)
-    s.ell((0, 1.652, .066), (.034, .022, .02), skin, k=.02, **K); s.cap((-.019, 1.6545, .0795), (.019, 1.6545, .0795), .0042, .0042, lip, k=.007, **K); s.cap((-.015, 1.6475, .0795), (.015, 1.6475, .0795), .0052, .0052, lip, k=.007, **K)
-    s.cap((-.022, 1.6512, .0868), (.022, 1.6512, .0868), .0012, .0012, op="sub", k=.003)
-    if cls in ("ametralladorista", "comandante", "explosivos", "capataz", "contador"):                                   # barba
-        s.ell((0, 1.632, .034), (.064, .036, .062), "17110d", HAIR, k=.006, fold=.0015, ff=(160, 60, 160)) if cls in ("ametralladorista", "comandante") else None
-        s.cap((-.026, 1.667, .087), (.026, 1.667, .087), .0045, .0045, "17110d", HAIR, k=.004)
-    hair = "120d0a"
-    s.ell((0, 1.742, -.022), (.083, .092, .092), hair, HAIR, k=.004, fold=.0018, ff=(150, 40, 90)) if not cls == "x" else None
-    s.box((0, 1.70, .1), (.062, .062, .05), .02, op="sub") if False else None
-    # la cara vuelve a salir por delante del pelo
-    for q in [((0, 1.72, .012), (.074, .062, .083))]: s.ell(q[0], q[1], skin, k=.003, **K)
-    if fem:
-        s.ell((0, 1.70, -.1), (.036, .036, .03), hair, HAIR, k=.015, fold=.003, ff=(130, 60, 130))
-        if cls != "enfermera":
-            for i in range(6): s.ell((.012 * (-1) ** i, 1.675 - i * .03, -.118 - .004 * i), (.021, .023, .018), hair, HAIR, k=.006, fold=.002, ff=(150, 80, 150))
-    vest = P[cls][2] or "5a4a38"
-    if cls in ("asalto", "explosivos", "enfermera"):
+def hat(k):
+    s = Sculpt((-.29, 1.46, -.29), (.29, 1.98, .27), .0025); s.tag = "head"; cam = CAMO if not k.endswith("2") else VEST; g = "808080"
+    if k == "casco":
         def helm(x, y, z):
             f = lambda r: (np.sqrt((x / (.112 + r)) ** 2 + ((y - 1.735) / (.118 + r)) ** 2 + ((z + .008) / (.134 + r)) ** 2) - 1) * (.112 + r)
-            cut = 1.728 - y + .20 * np.maximum(z, 0) * 0 + np.where(z > .06, .022, 0) - .16 * np.clip(np.abs(x) - .06, 0, 1) * (z < .06)
-            return np.maximum(np.maximum(f(0), -f(-.011)), cut)
-        s.add(helm, (-.13, 1.68, -.16), (.13, 1.87, .15), "808080", CAMO, fold=.0012, ff=(60, 60, 60))
-        s.ring((0, 1.757, -.008), .113, .0035, vest, CLOTH, sz=1.19, hy=.009)
+            cut = 1.728 - y + np.where(z > .06, .022, 0) - .16 * np.clip(np.abs(x) - .06, 0, 1) * (z < .06); return np.maximum(np.maximum(f(0), -f(-.011)), cut)
+        s.add(helm, (-.13, 1.68, -.16), (.13, 1.87, .15), g, CAMO, fold=.0012, ff=(60, 60, 60)); s.ring((0, 1.757, -.008), .113, .0035, g, VEST, sz=1.19, hy=.009)
         for x in (-1, 1):
-            s.cap((x * .099, 1.735, .01), (x * .07, 1.632, .04), .0045, .0045, "2a2b22", CLOTH, sq=(.6, 1.6)); s.box((x * .113, 1.745, -.01), (.006, .012, .035), .004, "23241f", RUBBER)
-        s.cap((-.07, 1.632, .04), (0, 1.602, .062), .0045, .0045, "2a2b22", CLOTH); s.cap((.07, 1.632, .04), (0, 1.602, .062), .0045, .0045, "2a2b22", CLOTH)
-        s.box((0, 1.80, .108), (.018, .016, .01), .004, "23241f", METAL, R=rot(-.5))
-        if cls == "explosivos":
-            s.box((0, 1.79, .125), (.066, .026, .018), .012, "20211c", RUBBER, bend=7, R=rot(-.25)); s.box((0, 1.792, .141), (.055, .019, .006), .005, "8a5a1c", GLASS, bend=7, R=rot(-.25))
-        if cls == "asalto":
-            for x in (-1, 1): s.ell((x * .104, 1.70, -.004), (.017, .032, .026), "2b2d25", RUBBER)
-            s.cap((-.1, 1.685, .01), (-.045, 1.652, .098), .0035, .0035, "1c1c1a", RUBBER); s.ell((-.042, 1.651, .1), (.009, .007, .006), "1c1c1a", RUBBER)
-        if cls == "enfermera": s.box((-.105, 1.785, .02), (.012, .015, .015), .003, "ddd8ca", CLOTH, R=rot(0, 0, .5)); s.box((-.115, 1.79, .02), (.006, .012, .004), .001, "a32018", CLOTH, R=rot(0, 0, .5)); s.box((-.115, 1.79, .02), (.006, .004, .012), .001, "a32018", CLOTH, R=rot(0, 0, .5))
-    elif cls in ("tirador", "explorador"):
-        c = "6a5d3a"; mt = P[cls][1]
-        s.ell((0, 1.785, -.012), (.1, .068, .11), c, mt, fold=.003, ff=(40, 25, 40), k=.004)
-        def brim(x, y, z):
-            r = np.sqrt(x * x + (z + .01) ** 2); return np.abs(y - 1.778 + .25 * np.maximum(r - .09, 0) - .28 * np.abs(x) * (np.abs(x) > .1) * 0 + .008 * np.sin(3 * np.arctan2(x, z))) - .0045 + np.maximum(0, r - .172) * 1.2
-        s.add(brim, (-.19, 1.73, -.2), (.19, 1.80, .18), c, mt)
-        s.ring((0, 1.79, -.012), .102, .003, "2d2a1f", CLOTH, sz=1.1, hy=.01)
-        if cls == "tirador":
-            r = np.random.default_rng(3)
-            for i in range(46):
-                a = r.uniform(0, 6.28); q = np.array([np.sin(a) * .13, 1.785, np.cos(a) * .135 - .01]); s.cap(q, q + [np.sin(a) * .05, -r.uniform(.01, .07) if np.cos(a) < .3 else r.uniform(-.005, .02), np.cos(a) * .05], .005, .002, ["5a6236", "6d6a3c", "434d2a"][i % 3], CLOTH)
-    elif cls == "comandante":
-        s.ell((.012, 1.80, -.01), (.112, .035, .115), "2a3020", CLOTH, R=rot(.05, 0, -.25), k=.01, fold=.004, ff=(30, 30, 30)); s.ring((0, 1.772, -.008), .092, .005, "1c2016", CLOTH, sz=1.16, hy=.012); s.ell((.035, 1.79, .1), (.011, .011, .004), "c79a35", METAL)
-    elif cls in ("combatiente", "ametralladorista", "patrullero", "sicario"):
-        c = cap_of(cls) if cls != "sicario" else "1b1b1d"; s.ell((0, 1.785, -.014), (.094, .058, .106), c, CLOTH, fold=.003, ff=(35, 25, 35), k=.004); s.cyl((0, 1.768, -.012), (0, 1.80, -.012), .096, c, CLOTH, rd=.006, k=.01)
-        s.box((0, 1.768, .12), (.06, .0045, .045), .004, c, CLOTH, R=rot(.22), bend=0)
-        if cls == "ametralladorista": s.ell((0, 1.655, .03), (.069, .043, .072), "b9551f", CLOTH, k=.004, fold=.004, ff=(28, 45, 28)); s.ell((0, 1.61, .05), (.045, .05, .045), "b9551f", CLOTH, k=.02, fold=.004, ff=(28, 45, 28))
-    elif cls != "contador":                                                                       # sombrero vueltiao / aguadeño
-        c = "d8c79a" if cls != "capataz" else "3b2a1c"; s.ell((0, 1.80, -.012), (.092, .082, .104), c, STRAW, k=.004); s.ell((0, 1.885, -.012), (.03, .02, .06), op="sub", k=.02)
+            s.cap((x * .097, 1.735, .01), (x * .079, 1.632, .03), .004, .004, "2a2b22", CLOTH, sq=(.6, 1.6)); s.box((x * .113, 1.745, -.01), (.006, .012, .035), .004, "23241f", RUBBER); s.cap((x * .079, 1.632, .03), (0, 1.592, .066), .004, .004, "2a2b22", CLOTH)
+            s.ell((x * .099, 1.70, -.012), (.017, .032, .026), "2b2d25", RUBBER)
+        s.box((0, 1.80, .108), (.018, .016, .01), .004, "23241f", METAL, R=rot(-.5)); s.cap((-.1, 1.685, .0), (-.058, 1.645, .092), .003, .003, "1c1c1a", RUBBER); s.ell((-.054, 1.645, .096), (.009, .007, .006), "1c1c1a", RUBBER)
+        s.box((0, 1.795, .126), (.062, .023, .015), .011, "20211c", RUBBER, bend=7, R=rot(-.25)); s.box((0, 1.797, .139), (.052, .017, .005), .004, "8a5a1c", GLASS, bend=7, R=rot(-.25))
+    elif k.startswith("gorra"):
+        s.ell((0, 1.783, -.014), (.096, .062, .11), g, cam, fold=.003, ff=(35, 25, 35), k=.004); s.cyl((0, 1.762, -.012), (0, 1.80, -.012), .098, g, cam, rd=.006, k=.01); s.box((0, 1.764, .12), (.06, .0045, .045), .004, g, cam, R=rot(.22))
+        s.ell((0, 1.735, -.012), (.0885, .06, .104), op="sub", k=.002)
+    elif k.startswith("pava"):
+        s.ell((0, 1.785, -.012), (.1, .068, .113), g, cam, fold=.003, ff=(40, 25, 40), k=.004)
+        def brim(x, y, z): r = np.sqrt(x * x + (z + .01) ** 2); return np.abs(y - 1.773 + .25 * np.maximum(r - .09, 0) + .008 * np.sin(3 * np.arctan2(x, z))) - .0045 + np.maximum(0, r - .168) * 1.2
+        s.add(brim, (-.19, 1.72, -.2), (.19, 1.80, .18), g, cam); s.ring((0, 1.79, -.012), .102, .003, "2d2a1f", CLOTH, sz=1.1, hy=.01); s.ell((0, 1.735, -.012), (.0885, .062, .104), op="sub", k=.002)
+    elif k == "boina2":
+        s.ell((.014, 1.803, -.01), (.114, .036, .12), g, VEST, R=rot(.05, 0, -.25), k=.01, fold=.004, ff=(30, 30, 30)); s.ring((0, 1.772, -.008), .093, .005, "1c1a16", CLOTH, sz=1.16, hy=.012); s.ell((.035, 1.79, .106), (.011, .011, .004), "c79a35", METAL)
+    elif k.startswith("sombrero"):
+        c = "d8c79a" if k == "sombrero" else "3b2a1c"; s.ell((0, 1.80, -.012), (.096, .082, .109), c, STRAW, k=.004); s.ell((0, 1.885, -.012), (.03, .02, .06), op="sub", k=.02)
         s.add(lambda x, y, z: np.abs(y - 1.782 - 1.3 * np.maximum(np.sqrt(x * x + (z + .012) ** 2) - .1, 0) ** 1.6 * (np.abs(x) * 6 + .1)) - .0045 + np.maximum(0, np.sqrt(x * x + (z + .012) ** 2) - .195), (-.21, 1.76, -.22), (.21, 1.85, .2), c, STRAW)
-        s.ring((0, 1.80, -.012), .094, .004, "1b1410", CLOTH, sz=1.12, hy=.014)
-        if cls == "civil1":
-            for x in (-1, 1): s.ring((x * .031, 0, 0), .001, .001) if False else s.box((x * .032, 1.714, .099), (.021, .0145, .0018), .001, "1a1a1a", METAL); s.box((x * .032, 1.714, .1), (.0185, .012, .0022), .001, "a9c0c4", GLASS); s.cap((x * .053, 1.717, .097), (x * .08, 1.715, .0), .0018, .0018, "1a1a1a", METAL)
-            s.cap((-.012, 1.716, .101), (.012, 1.716, .101), .0018, .0018, "1a1a1a", METAL); s.cap((-.026, 1.667, .088), (.026, 1.667, .088), .005, .004, "5b5650", HAIR, k=.004)
-    if cls == "contador":
-        for x in (-1, 1): s.box((x * .032, 1.714, .099), (.021, .0145, .0018), .001, "1a1a1a", METAL); s.box((x * .032, 1.714, .1), (.0185, .012, .0022), .001, "a9c0c4", GLASS); s.cap((x * .053, 1.717, .097), (x * .08, 1.715, .0), .0018, .0018, "1a1a1a", METAL)
-    if P[cls][1] == CLOTH and P[cls][2]:                                                          # pañoleta naranja
-        s.ell((0, 1.555, 0), (.082, .03, .078), scarf(cls), CLOTH, k=.006, fold=.005, ff=(30, 55, 30)); s.box((0, 1.52, .073), (.045, .035, .012), .01, scarf(cls), CLOTH, R=rot(-.35, 0, .78), k=.01, fold=.003, ff=(30, 30, 30))
-    return s.mesh(13000)
+        s.ring((0, 1.80, -.012), .098, .004, "1b1410", CLOTH, sz=1.12, hy=.014); s.ell((0, 1.735, -.012), (.0885, .062, .104), op="sub", k=.002)
+    elif k == "trapo":                                                                            # pañoleta sobre la boca
+        s.ell((0, 1.655, .022), (.078, .043, .088), g, VEST, k=.004, fold=.004, ff=(28, 45, 28)); s.ell((0, 1.60, .035), (.05, .05, .05), g, VEST, k=.02, fold=.004, ff=(28, 45, 28))
+    elif k in ("gafas1", "gafas2"):
+        for x in (-1, 1):
+            if k == "gafas1": s.box((x * .034, 1.713, .096), (.031, .018, .003), .003, "15171a", GLASS, R=rot(0, x * .42)); s.cap((x * .062, 1.722, .083), (x * .084, 1.715, -.01), .003, .003, "17181a", RUBBER)
+            else:
+                s.box((x * .031, 1.711, .1055), (.022, .016, .0018), .001, "1a1a1a", METAL, R=rot(0, x * .15)); s.box((x * .031, 1.711, .1055), (.0195, .0135, .004), .001, op="sub", R=rot(0, x * .15)); s.cap((x * .052, 1.716, .102), (x * .083, 1.715, -.005), .0018, .0018, "1a1a1a", METAL)
+        s.cap((-.012, 1.716, .108), (.012, 1.716, .108), .002, .002, "1a1a1a", METAL)
+    return s.mesh(3500)
 
-def body(cls):
-    skin, ctype, vest, pack, boot = P[cls]; skin = SK[skin]; civ = cls.startswith("civil") or cls == "contador"; gue = ctype == CLOTH and not civ; fem = cls in FEM
-    s = Sculpt((-.68, -.01, -.46), (.68, 1.62, .32), .0062)
-    top = {"civil0": "d9cdb4", "civil1": "7e96a3", "contador": "d8d6cf"}.get(cls, cap_of(cls)); pan = {"civil0": "39465f", "civil1": "51432f", "contador": "2b2d33"}.get(cls, TOP[cls][1] if cls in TOP else "5c5033"); C = dict(mat=ctype)
-    w = .93 if fem else 1.0
-    F = dict(fold=.0045, ff=(22, 34, 22))
-    s.tag = "torso"
-    s.ell((0, 1.36, -.005), (.178 * w, .2, .122), top, k=.04, **C, **F); s.ell((0, 1.14, 0), (.15 * w, .17, .112), top, k=.07, **C, **F); s.ell((0, .97, -.005), (.168, .12, .122), pan, k=.05, **C, **F)
-    s.cap((-.15 * w, 1.485, -.005), (.15 * w, 1.485, -.005), .058, .058, top, k=.05, **C, **F); s.ring((0, 1.54, -.008), .064, .009, top, ctype, hy=.018, k=.01)
-    if fem and civ: s.ell((0, 1.34, .07), (.13, .07, .07), top, k=.05, **C, **F)
+def gear(cls):
+    """Equipo que va sobre la ropa: chaleco, mochila, correas, rodilleras y botas."""
+    ctype, vest, pack, boot = P[cls]; gue = ctype == CLOTH; VM = CLOTH if gue else VEST
+    s = Sculpt((-.68, -.01, -.46), (.68, 1.62, .32), .0056)
     for sd, n in ((1, "l"), (-1, "r")):
-        S, E, H, u = J(sd); S2 = np.array([sd * .182 * w, 1.485, 0]); s.tag = "arm" + n; sc = .92 if fem else 1
-        s.cap(S2, E, .068 * sc, .053 * sc, top, k=.045, **C, fold=.006, ff=(26, 26, 26)); f0 = E + u * .20
-        short = cls == "civil1"
-        s.cap(E, f0, .053 * sc, .04 * sc, skin if short else top, SKIN if short else ctype, k=.02, **({} if short else dict(fold=.0055, ff=(34, 34, 34))))
-        if not short: s.cyl(E + u * .185, E + u * .212, .043, top, ctype, rd=.006, k=.008)
-        glove = not civ and not gue; hc = "34352a" if glove else skin; hm = CLOTH if glove else SKIN
-        s.cap(E + u * .19, E + u * .24, .027, .03, hc, hm, k=.012); pc = E + u * .27; r3 = np.array([[np.cos(A) * sd, u[0], 0], [np.sin(A), u[1], 0], [0, 0, 1]])
-        s.box(pc, (.018, .042, .042), .016, hc, hm, R=np.stack([[sd * np.cos(A), np.sin(A), 0], u, [0, 0, 1]], 1), k=.015)
-        side = np.array([-sd * np.cos(A), -np.sin(A), 0])
-        for i in range(4):                                                                       # dedos cerrados sobre la empuñadura
-            b0 = pc + u * .036 + np.array([0, 0, .031 - i * .021]); b1 = b0 + u * .028 + side * .012; b2 = b1 + side * .034 - u * .004; b3 = b2 - u * .026
-            for a_, b_ in ((b0, b1), (b1, b2), (b2, b3)): s.cap(a_, b_, .0098, .0092, hc, hm, k=.004)
-        s.cap(pc + np.array([0, 0, .03]) - u * .02, pc + np.array([0, 0, .055]) + side * .03 + u * .012, .0125, .0105, hc, hm, k=.008)
-        if gue and sd > 0: s.cap(S + u * .11, S + u * .165, .073, .07, scarf(cls), CLOTH, fold=.003, ff=(30, 50, 30))
-        if not gue and not civ and sd > 0:
-            for i, cc in enumerate(("e2b21f", "e2b21f", "1d3b86", "ab231c")): q = S + u * (.095 + i * .013); s.add(lambda x, y, z, q=q: np.maximum(np.abs((x - q[0]) * u[0] + (y - q[1]) * u[1]) - .0068, np.maximum(np.abs(z) - .026, (x - q[0]) * -np.cos(A) - (y - q[1]) * np.sin(A) - 0)), q - .12, q + .12, cc, CLOTH, op="paint")
+        S, E, H, u = J(sd); s.tag = "arm" + n; out = np.array([sd * np.cos(A), np.sin(A), 0])
+        if gue and sd > 0: s.cyl(S + u * .15, S + u * .20, .074, scarf(cls), CLOTH, rd=.01, r2=.070, fold=.002, ff=(30, 50, 30))
+        if not gue and sd > 0:
+            for i, cc in enumerate(("e2b21f", "e2b21f", "1d3b86", "ab231c")): s.box(S + out * .058 + u * (.125 + i * .0125), (.0045, .0066, .024), .001, cc, CLOTH, R=np.stack([out, u, [0, 0, 1]], 1))
         if cls == "enfermera" and sd < 0:
-            s.cap(S + u * .11, S + u * .17, .069, .066, "dcd7c9", CLOTH); q = S + u * .14 + np.array([-np.cos(A), np.sin(A), 0]) * .06
-            s.ell(q, (.03, .009, .009), "a32018", CLOTH, op="paint", R=rot(0, 0, 0)); s.ell(q + [0, 0, 0], (.03, .009, .026), "a32018", CLOTH, op="paint"); s.ell(q, (.03, .028, .008), "a32018", CLOTH, op="paint")
-        if not civ and not gue: s.ell(E - np.array([0, 0, .032]), (.04, .048, .026), "2e3027", RUBBER, k=.006)
-        s.tag = "leg" + n; x = sd * .1
-        s.cap((x * .92, .92, 0), (x, .49, .008), .096, .068, pan, k=.035, **C, fold=.007, ff=(22, 20, 22)); s.cap((x, .49, .008), (x, .2, -.004), .066, .056, pan, k=.03, **C, fold=.007, ff=(26, 36, 26))
-        if not civ: s.ell((x + sd * .085, .70, 0), (.022, .078, .06), pan, k=.012, **C, fold=.004, ff=(30, 30, 30)); s.box((x + sd * .1, .752, 0), (.012, .014, .058), .006, pan, k=.004, **C)
-        if gue: s.cap((x, .33, -.004), (x, .1, -.008), .064, .05, boot, RUBBER, k=.006); s.ring((x, .335, -.004), .06, .005, "39402f", RUBBER, hy=.01)
-        elif civ: s.cap((x, .24, -.004), (x, .14, -.006), .056, .05, pan, k=.02, **C, **F); s.cap((x, .13, -.008), (x, .07, -.008), .04, .04, boot, RUBBER, k=.01)
+            s.cyl(S + u * .145, S + u * .21, .073, "dcd7c9", CLOTH, rd=.008, r2=.068); q = S + u * .178 + out * .066; R = np.stack([out, u, [0, 0, 1]], 1); s.box(q, (.007, .021, .007), .001, "a32018", CLOTH, R=R); s.box(q, (.007, .007, .021), .001, "a32018", CLOTH, R=R)
+        if not gue: s.ell(E - np.array([0, 0, .030]), (.036, .046, .026), "2e3027", RUBBER, k=.006)
+        s.tag = "leg" + n; x = sd * .1; s.ell((x + sd * .078, .70, 0), (.022, .078, .06), "808080" if not gue else "5c5033", CAMO if not gue else CLOTH, fold=.004, ff=(30, 30, 30))
+        if gue: s.cap((x, .33, -.004), (x, .1, -.008), .074, .05, boot, RUBBER, k=.006); s.ring((x, .335, -.004), .07, .005, "39402f", RUBBER, hy=.01)
         else:
-            s.ell((x, .215, -.004), (.071, .035, .071), pan, k=.012, **C, fold=.004, ff=(40, 20, 40)); s.cap((x, .21, -.006), (x, .08, -.01), .053, .047, boot, RUBBER, k=.01)
-            for i in range(4): s.cap((x - .022, .1 + i * .026, .043 + (.02 if i == 0 else 0)), (x + .022, .1 + i * .026, .043 + (.02 if i == 0 else 0)), .0045, .0045, "0f0e0c", CLOTH)
-            s.ell((x, .495, .062), (.052, .068, .026), "2e3027", RUBBER, k=.004); s.ring((x, .47, .006), .068, .004, "2a2b22", CLOTH, hy=.009)
+            s.cap((x, .235, -.006), (x, .08, -.01), .058, .049, boot, RUBBER, k=.01); s.ring((x, .245, -.006), .058, .005, "1f1b16", RUBBER, hy=.008)
+            for i in range(5): s.cap((x - .024, .1 + i * .027, .046 + (.02 if i == 0 else 0)), (x + .024, .1 + i * .027, .046 + (.02 if i == 0 else 0)), .0042, .0042, "0f0e0c", CLOTH)
+            s.ell((x, .495, .066), (.05, .068, .026), "2e3027", RUBBER, k=.004); s.ring((x, .47, .0), .073, .004, "2a2b22", CLOTH, hy=.009)
         s.ell((x, .055, .035), (.046, .048, .1), boot, RUBBER, k=.03); s.ell((x, .05, .085), (.045, .038, .052), boot, RUBBER, k=.02); s.box((x, .016, .033), (.047, .017, .125), .014, "0d0c0b", RUBBER, k=.003); s.box((x, .02, -.055), (.038, .022, .03), .008, "0d0c0b", RUBBER)
-    if not civ:
-        s.tag = "torso"; s.ring((0, 1.03, -.003), .158, .009, "26241c", CLOTH, sz=.79, hy=.022); s.box((0, 1.03, .127), (.026, .02, .006), .004, "33332c", METAL)
-        s.tag = "chest"
-        if cls == "explorador":
-            for x in (-1, 1): s.cap((x * .1, 1.5, .06), (x * .105, 1.24, .125), .013, .013, vest, CLOTH, sq=(1.6, .5)); s.cap((x * .1, 1.51, .05), (x * .1, 1.5, -.08), .013, .013, vest, CLOTH, sq=(1.6, .6))
-            for i in range(-2, 3): s.box((i * .062, 1.19, .135 - .006 * i * i), (.027, .048, .02), .009, vest, CLOTH, R=rot(0, i * .22), fold=.0015, ff=(40, 40, 40)); s.box((i * .062, 1.225, .14 - .006 * i * i), (.029, .016, .021), .006, "4d4330", CLOTH, R=rot(0, i * .22))
-        else:
-            for z in (1, -1): s.box((0, 1.33, z * .128), (.138, .152, .021), .016, vest, CLOTH, bend=z * 1.6, fold=.0015, ff=(30, 30, 30))
-            s.ring((0, 1.23, 0), .178, .011, vest, CLOTH, sz=.78, hy=.055)
-            for x in (-1, 1): s.cap((x * .098, 1.46, .12), (x * .098, 1.553, .03), .017, .02, vest, CLOTH, sq=(1.7, .7), k=.01); s.cap((x * .098, 1.553, .03), (x * .098, 1.47, -.12), .02, .017, vest, CLOTH, sq=(1.7, .7), k=.01)
-            for i in range(4): s.box((0, 1.395 + i * .024, .151), (.105, .0055, .003), .002, tuple(c * .8 for c in (int(vest[0:2], 16) / 255, int(vest[2:4], 16) / 255, int(vest[4:], 16) / 255)), CLOTH, bend=1.6)
-            for i in (-1, 0, 1):
-                s.box((i * .083, 1.235, .166 - .012 * abs(i)), (.036, .068, .021), .01, vest, CLOTH, R=rot(0, i * .15), fold=.0012, ff=(40, 40, 40)); s.box((i * .083, 1.283, .172 - .012 * abs(i)), (.038, .024, .021), .007, tuple(min(1, int(vest[j:j + 2], 16) / 255 * 1.12) for j in (0, 2, 4)), CLOTH, R=rot(0, i * .15)); s.box((i * .083, 1.262, .194 - .012 * abs(i)), (.007, .012, .003), .002, "22221d", RUBBER, R=rot(0, i * .15))
-            for x in (-1, 1): s.box((x * .182, 1.2, .01), (.022, .06, .042), .012, vest, CLOTH, fold=.0012, ff=(40, 40, 40))
-            s.box((-.095, 1.415, .158), (.02, .034, .013), .005, "1d1e1a", RUBBER, bend=1); s.cap((-.095, 1.44, .158), (-.095, 1.49, .15), .004, .003, "1d1e1a", RUBBER)
-            if gue:
-                for i in range(26 if cls == "ametralladorista" else 0): t = i / 25; q = np.array([.13 - .27 * t, 1.5 - .36 * t, .125 + .05 * np.sin(t * 3.14)]); s.cap(q, q + [.013, .026, .002], .0062, .004, "a87a2c", METAL)
-            else: s.ell((.1, 1.36, .162), (.02, .026, .02), "3a4228", PAINT); s.cyl((.1, 1.38, .162), (.1, 1.4, .162), .009, "8a8a7c", METAL)
-        # mochila
-        big = {"asalto": 1., "explosivos": 1.12, "enfermera": 1.08, "tirador": .85, "explorador": .7, "combatiente": .95, "ametralladorista": 1.05, "comandante": .8, "patrullero": .75, "sicario": .55, "capataz": .6}[cls]
-        by = 1.3; bz = -.17 - .085 * big
-        s.box((0, by, bz), (.145 * big, .19 * big, .08 * big), .055, pack, CLOTH if gue else CAMO, fold=.006, ff=(16, 24, 16)); s.box((0, by + .165 * big, bz - .004), (.15 * big, .045, .088 * big), .035, pack, CLOTH, fold=.004, ff=(18, 24, 18), k=.01)
-        s.box((0, by - .06, bz - .088 * big), (.1 * big, .085 * big, .032), .022, pack, CLOTH, fold=.004, ff=(24, 24, 24), k=.006)
-        for x in (-1, 1): s.box((x * .06 * big, by + .02, bz - .083 * big), (.0085, .15 * big, .006), .003, "2a291f", CLOTH); s.box((x * .06 * big, by + .09, bz - .1 * big), (.013, .014, .006), .003, "1b1b18", RUBBER)
-        s.cap((-.17 * big, by + .245 * big, bz + .01), (.17 * big, by + .245 * big, bz + .01), .048, .048, "6f6a4a" if not gue else "57482e", CLOTH, fold=.004, ff=(14, 40, 40)); [s.ring((0, 0, 0), .01, .001) for _ in ()]
-        if cls in ("asalto", "comandante"): s.box((.135 * big, by + .02, bz), (.026, .1, .036), .008, "2a2d22", METAL); s.cap((.135 * big, by + .1, bz), (.16 * big, 1.60, bz - .015), .0052, .0045, "141412", RUBBER)
-        if cls == "enfermera":
-            s.box((0, by - .06, bz - .124 * big), (.062, .062, .004), .003, "dcd7c9", CLOTH); s.box((0, by - .06, bz - .127 * big), (.045, .014, .005), .002, "a32018", CLOTH); s.box((0, by - .06, bz - .127 * big), (.014, .045, .005), .002, "a32018", CLOTH)
-        if cls == "explosivos": s.cyl((-.165, 1.12, bz), (-.165, 1.5, bz), .019, "55583f", METAL); s.cap((-.165, 1.5, bz), (-.165, 1.57, bz + .02), .008, .008, "1d1e1a", RUBBER); s.cyl((-.165, 1.1, bz), (-.165, 1.125, bz), .055, "2b2d24", METAL)
-        s.tag = "pelvis"; s.box((-.185, .98, .0), (.024, .06, .045), .014, vest, CLOTH, fold=.0015, ff=(40, 40, 40)); s.box((.18, .985, -.04), (.026, .05, .05), .018, vest, CLOTH, fold=.0015, ff=(40, 40, 40)); s.ell((.12, .985, -.13), (.05, .062, .035), "4a4f35", CLOTH, k=.01)
-        if not gue: s.box((-.19, .84, .02), (.018, .06, .034), .01, "1f201b", RUBBER); s.cap((-.195, .9, .0), (-.195, .885, .045), .012, .011, "141412", METAL)
-    elif cls == "civil0":                                                                         # ruana
-        s.tag = "torso"; s.ring((0, 1.055, -.003), .155, .009, "7e2a26", CLOTH, sz=.8, hy=.045, fold=.003, ff=(30, 60, 30)); s.box((0, 1.25, .116), (.075, .12, .006), .004, "7e2a26", CLOTH, bend=1.5, fold=.003, ff=(24, 20, 24))
-        for x in (-1, 1): s.cap((x * .068, 1.35, .118), (x * .075, 1.545, .03), .011, .011, "7e2a26", CLOTH, sq=(1.4, .5))
-        s.ell((0, 1.545, .0), (.078, .026, .074), "d0a040", CLOTH, k=.006, fold=.004, ff=(30, 55, 30))
-        s.tag = "pelvis"; s.box((0, .90, .108), (.135, .15, .008), .006, "7e2a26", CLOTH, bend=2.2, fold=.005, ff=(26, 8, 26)); s.box((0, .775, .115), (.137, .012, .009), .004, "d0a040", CLOTH, bend=2.2); s.box((.05, .93, .122), (.05, .05, .006), .005, "93352f", CLOTH, bend=1)
+    s.tag = "torso"; s.ring((0, 1.03, -.003), .163, .009, "26241c", CLOTH, sz=.84, hy=.022); s.box((0, 1.03, .143), (.026, .02, .006), .004, "33332c", METAL); s.tag = "chest"
+    if cls == "explorador":
+        for x in (-1, 1): s.cap((x * .1, 1.5, .08), (x * .105, 1.24, .14), .013, .013, vest, VM, sq=(1.6, .5)); s.cap((x * .1, 1.525, .05), (x * .1, 1.5, -.1), .013, .013, vest, VM, sq=(1.6, .6))
+        for i in range(-2, 3): s.box((i * .062, 1.19, .152 - .006 * i * i), (.027, .048, .02), .009, vest, VM, R=rot(0, i * .22), fold=.0015, ff=(40, 40, 40)); s.box((i * .062, 1.225, .157 - .006 * i * i), (.029, .016, .021), .006, "4d4330", CLOTH, R=rot(0, i * .22))
     else:
-        s.tag = "torso"; s.ring((0, 1.03, -.003), .158, .008, "3a2618", RUBBER, sz=.79, hy=.018); s.box((0, 1.03, .127), (.022, .017, .005), .003, "a88a45", METAL)
-        for i in range(6): s.ell((0, 1.12 + i * .072, .113 + .012 * np.sin(i * .7)), (.007, .007, .012), "e6e0d0", PAINT)
-        s.box((.075, 1.38, .112), (.036, .042, .01), .006, "7e96a3", CLOTH, k=.004); s.cap((.07, 1.42, .124), (.07, 1.44, .124), .004, .004, "1c3c8c", PAINT)
-    # manos y cuello no se mezclan con el tronco: los brazos abiertos ya los separan
-    return s.mesh(19000)
+        for z in (1, -1): s.box((0, 1.33, z * .138), (.142, .152, .021), .016, vest, VM, bend=z * 1.6, fold=.0015, ff=(30, 30, 30))
+        s.ring((0, 1.23, 0), .184, .011, vest, VM, sz=.80, hy=.055)
+        for x in (-1, 1): s.cap((x * .098, 1.46, .13), (x * .098, 1.565, .03), .017, .02, vest, VM, sq=(1.7, .7), k=.01); s.cap((x * .098, 1.565, .03), (x * .098, 1.47, -.13), .02, .017, vest, VM, sq=(1.7, .7), k=.01)
+        dk = "5a5a5a" if not gue else "2a241b"
+        for i in range(4): s.box((0, 1.395 + i * .024, .161), (.105, .0055, .003), .002, dk, VM, bend=1.6)
+        for i in (-1, 0, 1):
+            s.box((i * .083, 1.235, .176 - .012 * abs(i)), (.036, .068, .021), .01, vest, VM, R=rot(0, i * .15), fold=.0012, ff=(40, 40, 40)); s.box((i * .083, 1.283, .182 - .012 * abs(i)), (.038, .024, .021), .007, "909090" if not gue else vest, VM, R=rot(0, i * .15)); s.box((i * .083, 1.262, .204 - .012 * abs(i)), (.007, .012, .003), .002, "22221d", RUBBER, R=rot(0, i * .15))
+        for x in (-1, 1): s.box((x * .188, 1.2, .01), (.022, .06, .042), .012, vest, VM, fold=.0012, ff=(40, 40, 40))
+        s.box((-.095, 1.415, .168), (.02, .034, .013), .005, "1d1e1a", RUBBER, bend=1); s.cap((-.095, 1.44, .168), (-.095, 1.49, .16), .004, .003, "1d1e1a", RUBBER)
+        if gue:
+            for i in range(26 if cls == "ametralladorista" else 0): t = i / 25; q = np.array([.13 - .27 * t, 1.5 - .36 * t, .138 + .05 * np.sin(t * 3.14)]); s.cap(q, q + [.013, .026, .002], .0062, .004, "a87a2c", METAL)
+        else: s.ell((.1, 1.36, .172), (.02, .026, .02), "3a4228", PAINT); s.cyl((.1, 1.38, .172), (.1, 1.4, .172), .009, "8a8a7c", METAL)
+    if gue: s.ell((0, 1.545, .004), (.088, .03, .086), scarf(cls), CLOTH, k=.006, fold=.005, ff=(30, 55, 30)); s.ell((0, 1.56, .0), (.066, .05, .064), op="sub", k=.004); s.box((0, 1.515, .092), (.045, .035, .012), .01, scarf(cls), CLOTH, R=rot(-.35, 0, .78), k=.01, fold=.003, ff=(30, 30, 30))
+    big = {"asalto": 1., "explosivos": 1.12, "enfermera": 1.08, "tirador": .85, "explorador": .7, "combatiente": .95, "ametralladorista": 1.05, "comandante": .8, "patrullero": .75, "sicario": .55, "capataz": .6}[cls]; by = 1.3; bz = -.178 - .085 * big
+    s.box((0, by, bz), (.145 * big, .19 * big, .08 * big), .055, pack, CLOTH if gue else CAMO, fold=.006, ff=(16, 24, 16)); s.box((0, by + .165 * big, bz - .004), (.15 * big, .045, .088 * big), .035, pack, CLOTH if gue else VEST, fold=.004, ff=(18, 24, 18), k=.01)
+    s.box((0, by - .06, bz - .088 * big), (.1 * big, .085 * big, .032), .022, pack, CLOTH if gue else VEST, fold=.004, ff=(24, 24, 24), k=.006)
+    for x in (-1, 1): s.box((x * .06 * big, by + .02, bz - .083 * big), (.0085, .15 * big, .006), .003, "2a291f", CLOTH); s.box((x * .06 * big, by + .09, bz - .1 * big), (.013, .014, .006), .003, "1b1b18", RUBBER)
+    s.cap((-.17 * big, by + .235 * big, bz - .01), (.17 * big, by + .235 * big, bz - .01), .043, .043, "6f6a4a" if not gue else "57482e", CLOTH, fold=.004, ff=(14, 40, 40))
+    if cls in ("asalto", "comandante"): s.box((.135 * big, by + .02, bz), (.026, .1, .036), .008, "2a2d22", METAL); s.cap((.135 * big, by + .1, bz), (.16 * big, 1.60, bz - .015), .0052, .0045, "141412", RUBBER)
+    if cls == "enfermera": s.box((0, by - .06, bz - .124 * big), (.062, .062, .004), .003, "dcd7c9", CLOTH); s.box((0, by - .06, bz - .127 * big), (.045, .014, .005), .002, "a32018", CLOTH); s.box((0, by - .06, bz - .127 * big), (.014, .045, .005), .002, "a32018", CLOTH)
+    if cls == "explosivos": s.cyl((-.165, 1.12, bz), (-.165, 1.5, bz), .019, "55583f", METAL); s.cap((-.165, 1.5, bz), (-.165, 1.57, bz + .02), .008, .008, "1d1e1a", RUBBER); s.cyl((-.165, 1.1, bz), (-.165, 1.125, bz), .055, "2b2d24", METAL)
+    s.tag = "pelvis"; s.box((-.19, .98, .0), (.024, .06, .045), .014, vest, VM, fold=.0015, ff=(40, 40, 40)); s.box((.185, .985, -.04), (.026, .05, .05), .018, vest, VM, fold=.0015, ff=(40, 40, 40)); s.ell((.12, .985, -.145), (.05, .062, .035), "4a4f35", CLOTH, k=.01)
+    if not gue: s.box((-.195, .84, .02), (.018, .06, .034), .01, "1f201b", RUBBER); s.cap((-.2, .9, .0), (-.2, .885, .045), .012, .011, "141412", METAL)
+    return s.mesh(17000)
 
 def gun(kind):
     s = Sculpt((-.09, -.2, -.36), (.12, .2, 1.06), .0027 if kind != "sniper" else .0029); k = "191a18"; g2 = "24251f"; wood = "6a3d20"; M = METAL
@@ -248,7 +154,4 @@ def gun(kind):
 if __name__ == "__main__":
     for n in sys.argv[1:]:
         if n.startswith("gun_"): save(n, gun(n[4:]))
-        else:
-            q = n.rstrip("2")
-            if q != n: P[q] = P[n]; (FEM.discard if q in FEM else FEM.add)(q)
-            m = merge([body(q), head(q)]); b, w = weights(m); save("chr_" + n, m, b, w)
+        else: m = hat(n[4:]) if n.startswith("hat_") else gear(n); b, w = weights(m); save(n if n.startswith("hat_") else "eq_" + n, m, b, w)

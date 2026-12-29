@@ -1,6 +1,6 @@
 # Monte Adentro — Documento de diseño (GDD)
 
-Versión 0.5 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
+Versión 0.6 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
 
 > **Alcance de este documento.** Describe el juego completo, de inicio a fin. La beta incluida contiene el **Acto I completo** y todo lo marcado con **[Beta]**.
 
@@ -197,6 +197,10 @@ La IA puntúa cada casilla alcanzable según cobertura frente a cada amenaza, ac
 | Detectores de metal | 25 | Todos detectan minas a 3 casillas |
 | Evacuación médica | 30 | Los caídos resisten 5 turnos y nadie descansa por heridas |
 
+**Personalización [Beta].** Cada soldado se edita con vista 3D: nombre, apodo, rostro, piel, peinado, color de pelo, barba, casco o sombrero, gafas, pintura facial, uniforme, chaleco y arma. No cambia las reglas. Los reclutas llegan con aspecto al azar.
+
+**Accesorios [Beta].** Cada soldado lleva uno y solo existe uno de cada clase, así que hay que decidir quién lo usa: placas pesadas, proveedor largo, botiquín de bolsillo, granada de humo, megáfono o botas ligeras. Cuestan 15 o 20 suministros.
+
 **Juego completo:**
 
 **Recursos:** Suministros (equipo y construcción), Inteligencia (revela misiones y trama), Legitimidad de 0 a 100 (la confianza) y Tiempo (cada acción gasta días).
@@ -259,7 +263,7 @@ Antes de mover se ve la ruta, los escudos de cobertura del destino, cuántos ene
 
 
 - **Estilo:** realista estilizado, con luz cálida de amanecer, vegetación densa y materiales con relieve. Nada de low-poly.
-- **Modelos:** esculpidos con herramientas propias (`tools/`), con pliegues, equipo y rostro; unas 32.000 caras por personaje.
+- **Modelos:** cuerpos, rostros, pelo y ropa de MakeHuman adaptados al esqueleto del juego; equipo, armas, árboles y casas con herramientas propias (`tools/`); cajas, canecas, rocas, plantas, muebles y texturas del suelo escaneados, de Poly Haven. Todo lo externo es CC0 (`CREDITOS.md`).
 - **Vista despejada:** copas, troncos y tejado se vuelven translúcidos cuando tapan a los soldados.
 - **Código de color:** camuflaje verde y tricolor en el brazo para la escuadra; caqui y pañoleta naranja para el Quebracho; ropa clara y sombrero para civiles.
 - **Animación:** esqueleto con piel deformable y cinemática inversa en brazos y piernas.
@@ -276,7 +280,7 @@ Antes de mover se ve la ruta, los escudos de cobertura del destino, cuántos ene
 
 En la primera misión los enemigos no hacen críticos, salvo en Veterano.
 
-**Victorias de un bot sencillo en Soldado, 40 partidas por misión:** 65 %, 57 %, 42 %, 75 %, 72 % y 60 % (misiones 1 a 6). Sirve para comparar misiones, no para predecir lo que logrará una persona.
+**Victorias de un bot sencillo en Soldado, 40 partidas por misión:** 65 %, 60 %, 58 %, 60 %, 73 % y 48 % (misiones 1 a 6, sin accesorios). Sirve para comparar misiones, no para predecir lo que logrará una persona.
 
 ## 13. Técnica
 

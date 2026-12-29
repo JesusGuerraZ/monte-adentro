@@ -18,7 +18,7 @@ func run() -> void:
 		if k in [2, 8]: r.low = 1.0
 		if k == 3: r.mode = "run"
 	print("cargado ", Time.get_ticks_msec())
-	for s in [["a_fila1", Vector3(-2.2, 1.5, 28), Vector3(-2.2, 0.95, 20)], ["b_fila2", Vector3(-2.2, 1.5, 8), Vector3(-2.2, 0.95, 0)], ["c_cara", Vector3(0.42, 1.74, 21.15), Vector3(0, 1.66, 20)], ["d_espalda", Vector3(-1.0, 2.0, 17.4), Vector3(-0.8, 1.1, 20)]]:
-		c.look_at_from_position(s[1], s[2]); await create_timer(0.4).timeout; await RenderingServer.frame_post_draw
+	for s in [["a_fila1", Vector3(-2.2, 1.4, 26), Vector3(-2.2, 0.95, 20)], ["b_fila2", Vector3(-2.2, 1.4, 6), Vector3(-2.2, 0.95, 0)], ["c_cara", Vector3(0.42, 1.74, 21.15), Vector3(0, 1.66, 20)], ["d_espalda", Vector3(-1.0, 2.0, 17.4), Vector3(-0.8, 1.1, 20)], ["e_cara2", Vector3(-1.0, 1.74, 21.0), Vector3(-1.1, 1.62, 20)], ["f_cara3", Vector3(-4.0, 1.74, 1.2), Vector3(-4.4, 1.6, 0)]]:
+		c.look_at_from_position(s[1], s[2]); await create_timer(0.15).timeout; await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out + "/" + s[0] + ".png")
 	print("fin ", Time.get_ticks_msec()); quit()

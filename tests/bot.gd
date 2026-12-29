@@ -39,4 +39,5 @@ static func bot_turn(g) -> void:
 			if vis.size() and not (g.heli and g.m.tipo in ["sabotaje", "captura"] and guard == 1 and u.ap == 2): g.ai(u); break
 			if g.m.tipo == "defensa": g.use(u, "overwatch"); break
 			if u.ap == 1 and not g.heli and not g.m.has("limit"): g.use(u, "overwatch"); break
+			if g.heli and g.sym(u.pos) == "l" and g.alive("civ").size(): g.use(u, "overwatch"); break      # ya en la H: no estorbar a los civiles
 			u.ap -= 1; g._advance(u, goal(g, u), u.mob)

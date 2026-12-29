@@ -35,8 +35,11 @@ func ui() -> void:
 	var U = m.hud.ui; m.hud.screen.queue_free(); m.hud.screen = U
 	U.talk(m.Story.BRIEF.esperanza, "esperanza"); await create_timer(2.0).timeout; await shot("u0_dialogo"); U.set_meta("skip", true); U.next.emit(); await create_timer(0.3).timeout
 	U.hub(0); await create_timer(0.8).timeout; await shot("u1_mision")
-	Camp.d.mission = 3; Camp.d.sup = 38; Camp.d.roster[0].xp = 5; Camp.d.roster[2].xp = 2; Camp.d.roster[2].perks = [Camp.options(Camp.d.roster[2])[0]]; Camp.d.roster[3].hurt = 1; Camp.d.upg = ["detector"]
+	Camp.d.mission = 3; Camp.d.sup = 38; Camp.d.roster[0].xp = 5; Camp.d.roster[2].xp = 2; Camp.d.roster[2].perks = [Camp.options(Camp.d.roster[2])[0]]; Camp.d.roster[3].hurt = 1; Camp.d.upg = ["detector"]; Camp.d.kits = ["placas", "megafono"]; Camp.d.roster[0].kit = "placas"
 	for i in [0, 1, 2, 3]: U.hub(i); await create_timer(0.5).timeout; await shot("u%d_hub" % (i + 2))
+	U.custom(Camp.d.roster[1]); await create_timer(0.8).timeout; await shot("e0_editor"); var ed = U.editor
+	for q in ["Al azar", "Al azar"]: for b in ed.find_children("*", "Button", true, false): if b.text == q: b.pressed.emit(); break
+	ed._step("camo", 1); await create_timer(1.0).timeout; await shot("e1_azar"); await ed._close(1); await create_timer(0.9).timeout; U.editor._step("vest", 1); U.editor._step("head", 1); await create_timer(1.0).timeout; await shot("e2_otro"); await U.editor._close(0); await create_timer(0.4).timeout; await shot("e3_escuadra")
 	Camp.d.choice = 2; U.decide(); await create_timer(0.8).timeout; await shot("u6_decision"); Camp.d.choice = -1; U.clear()
 	for q in m.g.units: if q.side == "civ": q.state = "evac"
 	m.g.over = "win"; U.results(true, m.g, ["+45 suministros", "Jaguar asciende a Dragoneante", "Cóndor queda en la enfermería una misión"]); await create_timer(2.0).timeout; await shot("u7_resultado")

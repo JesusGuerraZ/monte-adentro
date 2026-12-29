@@ -162,7 +162,7 @@ func title_screen() -> void:
 	var t := Label.new(); t.text = "MONTE\nADENTRO"; t.add_theme_font_override("font", bold); t.add_theme_font_size_override("font_size", 112); t.add_theme_constant_override("line_spacing", -36); v.add_child(t)
 	var flag := HBoxContainer.new(); flag.add_theme_constant_override("separation", 0); v.add_child(flag)
 	for q in [["e8b923", 210], ["1f3f8f", 105], ["b3261e", 105]]: var r := ColorRect.new(); r.color = Color(q[0]); r.custom_minimum_size = Vector2(0, 6); flag.add_child(r); create_tween().tween_property(r, "custom_minimum_size:x", q[1], 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var d := rich(19, 500); d.text = "Acto I. Seis misiones en una provincia que todos se disputan. Beta 0.5"; v.add_child(d)
+	var d := rich(19, 500); d.text = "Acto I. Seis misiones en una provincia que todos se disputan. Beta 0.6"; v.add_child(d)
 	var it := []
 	if Camp.exists(): it.append(["Continuar campaña", func(): main.go("hub")])
 	it.append(["Nueva campaña", func(): if Camp.exists(): confirm_new() else: main.new_campaign()])

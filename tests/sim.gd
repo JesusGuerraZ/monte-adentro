@@ -28,7 +28,7 @@ func _init() -> void:
 	var level := int(args[2]) if args.size() > 2 else 1
 	var tiers := {"asalto": ["lanza", "reflejos", "curtido"], "explosivos": ["polvorin", "blindaje", "curtido"], "enfermera": ["morral", "humanitaria", "curtido"], "tirador": ["halcon", "vigia", "ojo"]}
 	var cfg := {"squad": [], "upg": [[], [], ["chalecos"], ["chalecos"], ["chalecos", "miras"], ["chalecos", "miras"]][mi]}     # lo que un jugador normal tendría a esta altura
-	for q in R.SQUAD: var c: Dictionary = q.duplicate(); c.perks = tiers[q.cls].slice(0, [0, 1, 1, 2, 2, 3][mi]); cfg.squad.append(c)
+	for q in R.SQUAD: var c: Dictionary = q.duplicate(); c.perks = tiers[q.cls].slice(0, [0, 1, 1, 2, 2, 3][mi]); c.kit = ({"asalto": "placas", "explosivos": "cargador", "enfermera": "botas", "tirador": "megafono"}[q.cls] if args[4] == "acc" else args[4]) if args.size() > 4 and mi else ""; cfg.squad.append(c)
 	var games := int(args[3]) if args.size() > 3 else 14
 	while n < games and Time.get_ticks_msec() - t0 < 45000:
 		g = R.new(base + n, level, mi, cfg); n += 1

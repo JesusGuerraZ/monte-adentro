@@ -29,6 +29,11 @@ func who(k: String, id: String) -> String:
 		for u in Camp.d.roster: if u.cls == k: return u.name
 	return NAMES.get(k, k)
 
+func _face(k: String) -> Texture2D:                 # retrato de quien habla: el soldado real si está en la campaña
+	if Camp.d and Camp.single < 0 and k in ["asalto", "explosivos", "enfermera", "tirador"]:
+		for u in Camp.d.roster: if u.cls == k: return hud.portraits.get(Camp.face(u))
+	return hud.portraits.get(k)
+
 # ---------- avance por clic o tecla ----------
 func _input(e: InputEvent) -> void:
 	if not has_meta("wait") or hud.panel: return
@@ -54,7 +59,7 @@ func talk(lines: Array, id: String) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); p.add_child(h); var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(210, 176); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 8); h.add_child(v); var n := label("", 24, W.GOLD); v.add_child(n); var t := label("", 23, W.PAPER, 650); t.add_theme_font_override("font", hud.font); v.add_child(t)
 	for q in lines:
-		pic.texture = hud.portraits.get(q[0]); n.text = who(q[0], id); t.text = q[1]; t.visible_ratio = 0; h.modulate.a = 0.2; hud.main.sfx.hit("ui", -12, 0.7)
+		pic.texture = _face(q[0]); n.text = who(q[0], id); t.text = q[1]; t.visible_ratio = 0; h.modulate.a = 0.2; hud.main.sfx.hit("ui", -12, 0.7)
 		var tw := create_tween(); tw.tween_property(h, "modulate:a", 1.0, 0.15); tw.parallel().tween_property(t, "visible_ratio", 1.0, q[1].length() * 0.018)
 		await _advance()
 		if tw.is_running() and not has_meta("skip"): tw.kill(); h.modulate.a = 1; t.visible_ratio = 1; await _advance()
@@ -129,24 +134,97 @@ func _squad() -> void:
 	var sc := ScrollContainer.new(); _at(sc, Rect2(0, 0, 1480, 706)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 14); gr.add_theme_constant_override("v_separation", 14); sc.add_child(gr)
 	var order: Array = Camp.d.roster.duplicate(); order.sort_custom(func(a, b): return Camp.pending(a) and not Camp.pending(b))
 	for u in order:
-		var pe := Camp.pending(u); var p := box(Color(W.INK, 0.9), W.GOLD if pe else Color(W.PAPER, 0.25), 14); p.custom_minimum_size = Vector2(726, 196); gr.add_child(p); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); p.add_child(h)
-		var pic := TextureRect.new(); pic.texture = hud.portraits.get(u.skin); pic.custom_minimum_size = Vector2(150, 160); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
+		var pe := Camp.pending(u); var p := box(Color(W.INK, 0.9), W.GOLD if pe else Color(W.PAPER, 0.25), 14); p.custom_minimum_size = Vector2(726, 226); gr.add_child(p); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); p.add_child(h)
+		var pic := TextureRect.new(); pic.texture = hud.portraits.get(Camp.face(u)); pic.custom_minimum_size = Vector2(150, 160); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
 		var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 5); h.add_child(v); v.add_child(label("%s  «%s»" % [u.name, u.nick], 25)); var t := Camp.tier(u)
 		var nx := "" if t > 2 else "  ·  siguiente ascenso: %d de %d de experiencia" % [u.xp, Camp.XP[t]]; v.add_child(label("%s, %s%s" % [Camp.RANKS[t], hud.CLASS_NAMES[u.cls].to_lower(), nx], 18, W.GOLD))
 		if u.hurt: v.add_child(label("En la enfermería. Vuelve después de la próxima misión.", 18, W.RED))
 		for k in u.perks: v.add_child(label("%s: %s" % [R.PERKS[k][2], R.PERKS[k][3]], 18, W.GREEN, 520))
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); var ed: Button = hud.btn(Button.new(), "Personalizar", 17); ed.pressed.connect(func(): hud.main.sfx.hit("ui"); custom(u)); row.add_child(ed); row.add_child(label("Accesorio: " + R.KITS[u.kit][0], 17, W.BLUE if u.kit else Color(W.PAPER, 0.65)))
 		if pe:
 			v.add_child(label("Elige una mejora:", 17)); var o := HBoxContainer.new(); o.add_theme_constant_override("separation", 8); v.add_child(o)
 			for k in Camp.options(u): var b: Button = hud.btn(Button.new(), "%s\n%s" % [R.PERKS[k][2], R.PERKS[k][3]], 17, true); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(240, 74); b.pressed.connect(func(): u.perks.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(1)); o.add_child(b)
 		elif u.perks.is_empty(): v.add_child(label("La experiencia se gana cumpliendo misiones y capturando enemigos. Matar no da nada.", 17, Color(W.PAPER, 0.65), 520))
+		var fill := Control.new(); fill.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(fill); v.add_child(row)
+
+# ---------- personalización ----------
+var editor: Control
+func custom(u: Dictionary) -> void:
+	clear(); dim(0.86); editor = Editor.new(self, u); add_child(editor)
+
+class Editor extends Control:
+	## Vista previa en 3D a la izquierda, rasgos a la derecha. Todo cambio se ve al instante.
+	const Look = preload("res://scripts/look.gd")
+	const Rig = preload("res://scripts/rig.gd")
+	const FACE := ["face", "tone", "hair", "hcol", "beard", "head", "specs", "paint"]
+	var ui; var u: Dictionary; var rig; var vp := SubViewport.new(); var cam := Camera3D.new(); var rows := {}; var spin := 0.35; var near := 1.0; var near_to := 1.0; var drag := false; var before: Dictionary; var kit_l: Label; var kit_d: Label; var ow: Array
+	func _init(p, who: Dictionary) -> void: ui = p; u = who; before = u.look.duplicate(); set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
+	func _ready() -> void:
+		var hud = ui.hud; var svc := SubViewportContainer.new(); svc.stretch = true; svc.position = Vector2(60, 90); svc.size = Vector2(700, 740); add_child(svc); svc.add_child(vp); svc.gui_input.connect(_drag)
+		vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_4X; var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("323c33"); env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c2ccd4"); env.ambient_light_energy = 0.75; env.ssao_enabled = true; cam.environment = env; vp.add_child(cam)
+		for q in [[Vector3(-0.6, 0.7, 0), 2.6, "ffe9cf"], [Vector3(-0.3, -2.4, 0), 1.3, "a8c8e8"]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_energy = q[1]; l.light_color = Color(q[2]); l.shadow_enabled = q[1] > 2; vp.add_child(l)
+		var fl := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.75; cy.bottom_radius = 0.8; cy.height = 0.08; fl.mesh = cy; fl.position.y = -0.04; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("0d110d"); fl.material_override = fm; vp.add_child(fl)
+		var t: Label = ui.label("%s, %s" % [Camp.RANKS[Camp.tier(u)], hud.CLASS_NAMES[u.cls].to_lower()], 20, W.GOLD); t.position = Vector2(60, 40); add_child(t)
+		var tip: Label = ui.label("Arrastra para girar  ·  rueda para acercar", 15, Color(W.PAPER, 0.6)); tip.position = Vector2(60, 838); add_child(tip)
+		var v := VBoxContainer.new(); v.position = Vector2(800, 34); v.size = Vector2(740, 830); v.add_theme_constant_override("separation", 5); add_child(v)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h); _edit(h, "Nombre", "name", 26, 400); _edit(h, "Apodo", "nick", 12, 230)
+		for f in Look.FIELDS: rows[f[0]] = _row(v, f[1], func(d): _step(f[0], d))
+		ow = [""] + Camp.d.kits.filter(func(k): return not Camp.d.roster.any(func(o): return o.uid != u.uid and o.kit == k)); kit_l = _row(v, "Accesorio", func(d): u.kit = ow[posmod(ow.find(u.kit) + d, ow.size())]; hud.main.sfx.hit("ui"); _show())
+		kit_d = ui.label("", 16, W.BLUE, 720); v.add_child(kit_d)
+		var b := HBoxContainer.new(); b.add_theme_constant_override("separation", 10); v.add_child(b)
+		for q in [["Listo", func(): _close(0), true], ["Al azar", _random, false], ["Deshacer", func(): u.look = before.duplicate(); _build(), false], ["Anterior", func(): _close(-1), false], ["Siguiente", func(): _close(1), false]]:
+			var x: Button = hud.btn(Button.new(), q[0], 19, q[2]); x.custom_minimum_size = Vector2(134, 50); x.pressed.connect(q[1]); b.add_child(x)
+		_build()
+	func _edit(h: Control, t: String, k: String, n: int, w: float) -> void:
+		var v := VBoxContainer.new(); v.add_child(ui.label(t, 15, Color(W.PAPER, 0.65))); var e := LineEdit.new(); e.text = u[k]; e.max_length = n; e.custom_minimum_size = Vector2(w, 42); e.add_theme_font_size_override("font_size", 21); e.add_theme_stylebox_override("normal", ui.hud.style(Color("262d21"), W.GOLD, 3, 8)); v.add_child(e); h.add_child(v)
+		e.text_changed.connect(func(s: String): if s.strip_edges(): u[k] = s.strip_edges())
+		e.text_submitted.connect(func(_s): e.release_focus())
+	func _row(v: Control, t: String, f: Callable) -> Label:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); var a: Label = ui.label(t, 20, Color(W.PAPER, 0.8)); a.custom_minimum_size.x = 220; h.add_child(a); var l: Label = ui.label("", 20); l.custom_minimum_size.x = 330; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for q in [["‹", -1], ["›", 1]]:
+			var b: Button = ui.hud.btn(Button.new(), q[0], 28); b.custom_minimum_size = Vector2(60, 38); b.add_theme_constant_override("line_spacing", 0); b.pressed.connect(func(): f.call(q[1])); h.add_child(b)
+			if q[1] < 0: h.add_child(l)
+		return l
+	func _step(k: String, d: int) -> void:
+		if not Look.usable(u.look, k): ui.hud.main.sfx.hit("no"); return
+		u.look[k] = posmod(u.look[k] + d, Look.count(u.look, k)); near_to = 1.0 if k in FACE else 0.0; ui.hud.main.sfx.hit("ui"); _build()
+	func _random() -> void:
+		var r := RandomNumberGenerator.new(); r.randomize(); u.look = Look.roll(r, u.look.sex); ui.hud.main.sfx.hit("ui"); _build()
+	func _build() -> void:
+		if rig: rig.queue_free()
+		rig = Rig.new(u.cls, u.uid, "", u.look); rig.base = 0.0; rig.face_y = spin; rig.rotation.y = spin; vp.add_child(rig); _show()
+	func _show() -> void:
+		for k in rows: rows[k].text = Look.shown(u.look, k) if Look.usable(u.look, k) else "No disponible"
+		kit_l.text = R.KITS[u.kit][0]; kit_d.text = R.KITS[u.kit][1] if u.kit else (("Los demás ya llevan los accesorios que tienes." if Camp.d.kits else "Compra accesorios en el Taller y repártelos aquí.") if ow.size() < 2 else "Elige uno de los que tienes.")
+	func _drag(e: InputEvent) -> void:
+		if e is InputEventMouseButton:
+			if e.button_index == MOUSE_BUTTON_LEFT: drag = e.pressed
+			elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: near_to = clampf(near_to + (0.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -0.15), 0, 1)
+		elif e is InputEventMouseMotion and drag: spin += e.relative.x * 0.01
+	func _process(dt: float) -> void:
+		near = lerpf(near, near_to, 1.0 - exp(-dt * 7.0)); rig.face_y = spin; cam.fov = 26
+		cam.look_at_from_position(Vector3(0, 1.25, 4.9).lerp(Vector3(0, 1.70, 1.35), near), Vector3(0, 0.95, 0).lerp(Vector3(0, 1.66, 0), near))
+	func _close(d: int) -> void:
+		Camp.save(); ui.hud.main.sfx.hit("ok"); set_process(false); await ui.hud.main._portraits()
+		if d: var r: Array = Camp.d.roster; ui.custom(r[posmod(r.find(u) + d, r.size())])
+		else: ui.hub(1)
 
 func _shop() -> void:
-	var i := 0
+	var sc := ScrollContainer.new(); var page := body; _at(sc, Rect2(0, 0, 1490, 706)); body = Control.new(); body.custom_minimum_size = Vector2(1480, 1010); sc.add_child(body); var i := 0
+	_at(label("Para toda la escuadra", 24, W.GOLD), Rect2(0, 0, 700, 34)); _at(label("Accesorios: uno por soldado, y uno solo de cada clase", 24, W.GOLD), Rect2(0, 492, 1300, 34))
+	var n := 0
+	for k in R.KITS:
+		if k == "": continue
+		var q: Array = R.KITS[k]; var own: bool = Camp.d.kits.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.BLUE); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v); _at(p, Rect2((n % 3) * 498, 540 + (n / 3) * 218, 482, 204)); n += 1
+		v.add_child(label(q[0], 27)); v.add_child(label(q[1], 19, W.PAPER, 440)); var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
+		var can: bool = not own and Camp.d.sup >= q[2]; var b: Button = hud.btn(Button.new(), ("Lo lleva " + Camp.d.roster.filter(func(o): return o.kit == k)[0].nick if Camp.d.roster.any(func(o): return o.kit == k) else "Listo: asígnalo en Personalizar") if own else ("Conseguir por %d suministros" % q[2] if can else "Faltan %d suministros" % (q[2] - Camp.d.sup)), 19, can); b.custom_minimum_size.y = 46; b.disabled = not can
+		b.pressed.connect(func(): Camp.d.sup -= q[2]; Camp.d.kits.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(2)); v.add_child(b)
 	for k in Camp.UPG:
-		var q: Array = Camp.UPG[k]; var own: bool = Camp.d.upg.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.GOLD); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); _at(p, Rect2((i % 2) * 750, (i / 2) * 230, 730, 210)); i += 1
+		var q: Array = Camp.UPG[k]; var own: bool = Camp.d.upg.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.GOLD); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); _at(p, Rect2((i % 2) * 750, 46 + (i / 2) * 222, 730, 206)); i += 1
 		v.add_child(label(q[0], 32)); v.add_child(label(q[1], 21, W.PAPER, 680)); var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
 		var b: Button = hud.btn(Button.new(), "Instalado" if own else ("Conseguir por %d suministros" % q[2] if Camp.d.sup >= q[2] else "Faltan %d suministros" % (q[2] - Camp.d.sup)), 20, not own and Camp.d.sup >= q[2]); b.custom_minimum_size.y = 50; b.disabled = own or Camp.d.sup < q[2]
 		b.pressed.connect(func(): Camp.d.sup -= q[2]; Camp.d.upg.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(2)); v.add_child(b)
+	body = page
 
 func _memory() -> void:
 	var sc := ScrollContainer.new(); _at(sc, Rect2(0, 0, 1480, 706)); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 16); v.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(v); var n := Story.unlocked(Camp.d)
@@ -159,7 +237,7 @@ class Pick extends Button:
 	func _init(hud, u: Dictionary, on: bool) -> void:
 		hud.btn(self, "", 15); hud.btn_style(self, false); custom_minimum_size = Vector2(202, 92); tooltip_text = "%s, %s" % [u.name, hud.CLASS_NAMES[u.cls].to_lower()]
 		draw.connect(func():
-			var tx: Texture2D = hud.portraits.get(u.skin); var a := 0.4 if u.hurt else (1.0 if on else 0.6)
+			var tx: Texture2D = hud.portraits.get(Camp.face(u)); var a := 0.4 if u.hurt else (1.0 if on else 0.6)
 			if tx: draw_texture_rect_region(tx, Rect2(4, 4, 76, 84), Rect2(50, 20, 200, 221), Color(1, 1, 1, a))
 			draw_string(hud.bold, Vector2(90, 32), u.nick, HORIZONTAL_ALIGNMENT_LEFT, 108, 20, Color(W.PAPER, a)); draw_string(hud.font, Vector2(90, 54), hud.CLASS_NAMES[u.cls].get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, Color(W.PAPER, a * 0.8))
 			draw_string(hud.font, Vector2(90, 76), "Herido" if u.hurt else ("Va" if on else "En la base"), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, W.RED if u.hurt else (W.GREEN if on else Color(W.PAPER, 0.5)))

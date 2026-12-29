@@ -43,7 +43,7 @@ func build(game) -> void:
 	fog_tex = ImageTexture.create_from_image(fog_img)
 	var t0 := Time.get_ticks_msec(); Kit.globals(fog_tex); if OS.is_stdout_verbose(): print("texturas ", Time.get_ticks_msec() - t0)
 	m_solid = Kit.surf(); m_arch = Kit.surf({"world_tex": 1.0})
-	for f in [_light, _ground, _props, _grass, _houses, _bridge, _heli, _weather]:
+	for f in [_light, _ground, _props, _decor, _grass, _houses, _bridge, _heli, _weather]:
 		var t := Time.get_ticks_msec(); f.call()
 		if OS.is_stdout_verbose(): print(f.get_method(), " ", Time.get_ticks_msec() - t)
 
@@ -187,17 +187,17 @@ func _props() -> void:
 	for y in R.H:
 		for x in R.W:
 			var p := Vector2i(x, y); var s: String = g.sym(p); var ry := rng.randf() * TAU; var sc := rng.randf_range(0.88, 1.12)
-			var n: String = {"T": "tree%d" % (rng.randi() % 3 + 1), "P": "palm", "B": "banana", "c": "coffee%d" % (rng.randi() % 2 + 1), "R": "rock", "L": "log", "S": "sacks", "C": "crates", "F": "fence", "K": "tank", "Q": "frailejon", "G": "drum"}.get(s, "")
+			var n: String = {"T": "tree%d" % (rng.randi() % 3 + 1), "P": "palm", "B": "banana", "c": "coffee%d" % (rng.randi() % 2 + 1), "R": "@roca", "L": "log", "S": "sacks", "C": "@cajas" if (x * 7 + y * 3) % 3 else "@canastas", "F": "fence", "K": "tank", "Q": "frailejon", "G": "@canecas"}.get(s, "")
 			if s == "X": n = {"lab": "lab", "canecas": "drum"}[g.points.filter(func(q): return q[0] == p)[0][1]]
 			if n:
 				if s in ["S", "K", "X", "G"]: ry = rng.randf_range(-0.1, 0.1); sc = 1.0
-				elif s == "C": ry = rng.randf_range(-0.3, 0.3); sc = 1.0
+				elif s == "C": ry = rng.randf_range(-0.18, 0.18); sc = 1.0
 				elif s == "F": ry = 0.0; sc = 1.0
 				elif s == "L": ry = 0.3 + rng.randf_range(-0.3, 0.3)
 				push.call(n, B.xf(at(p, -0.03), Vector3(0, ry, 0), Vector3.ONE * sc), p)
 			if s in [".", "T", "P", "B"] and not (g.m.has("heli") and absi(y - g.m.heli.y) < 2 and absi(x - g.m.heli.x - 1) < 6):
 				for i in 2:
-					if rng.randf() < ((0.6 if paramo else 0.24) if s == "." else 0.8): var q := at(p) + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)); push.call("paja" if paramo else "fern", B.xf(q, Vector3(0, rng.randf() * 6, 0), Vector3.ONE * rng.randf_range(0.6, 1.25)))
+					if rng.randf() < ((0.6 if paramo else 0.24) if s == "." else 0.8): var q := at(p) + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)); push.call("paja" if paramo else ["fern", "@helecho", "@helecho", "@anturio", "@calatea", "@ortiga", "@maleza"][rng.randi() % 7], B.xf(q, Vector3(0, rng.randf() * 6, 0), Vector3.ONE * rng.randf_range(0.6, 1.25)))
 			if s in [".", "-", "T"] and rng.randf() < 0.4: push.call("pebble", B.xf(at(p, -0.02) + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)), Vector3(rng.randf(), ry, 0), Vector3.ONE * rng.randf_range(0.06, 0.17)))
 	if rv >= 0: for i in 70: var z := rng.randf_range(-6, MH + 6); var e := rv - T - 0.1 if i % 2 else rv + T + 0.1; if absf(z - 11 * T) > 2: push.call("pebble", B.xf(Vector3(e + rng.randf_range(-0.25, 0.25), -0.5, z), Vector3(rng.randf(), rng.randf() * 6, 0), Vector3.ONE * rng.randf_range(0.2, 0.5)))
 	for i in 760:                                     # selva alrededor
@@ -206,17 +206,55 @@ func _props() -> void:
 		if rv >= 0 and absf(q.x - rv) < 3.4: continue
 		var ed := Vector2i(clampi(floori(q.x / T), 0, R.W - 1), clampi(floori(q.y / T), 0, R.H - 1)); if d < 25 and range(-1, 2).any(func(k): return g.m.map[clampi(ed.y + k, 0, R.H - 1)][ed.x] == "," and (q.x < 0 or q.x > MW) or g.m.map[ed.y][clampi(ed.x + k, 0, R.W - 1)] == "," and (q.y < 0 or q.y > MH)): continue
 		var near := maxf(maxf(-q.x, q.x - MW), maxf(-q.y, q.y - MH)) < 7
-		var n: String = ["tree1", "tree2", "treefar", "palm", "fern", "banana"][rng.randi() % 6] if near else ["treefar", "treefar", "treefar", "treefar", "palm"][rng.randi() % 5]
-		if paramo: n = ["frailejon", "frailejon", "rock", "paja"][rng.randi() % 4]
+		var n: String = ["tree1", "tree2", "treefar", "palm", "fern", "banana", "@helecho", "@anturio", "@tocon"][rng.randi() % 9] if near else ["treefar", "treefar", "treefar", "treefar", "palm"][rng.randi() % 5]
+		if paramo: n = ["frailejon", "frailejon", "@roca", "paja"][rng.randi() % 4]
 		push.call(n, B.xf(Vector3(q.x, height(q.x, q.y) - 0.1, q.y), Vector3(0, rng.randf() * 6, 0), Vector3.ONE * (rng.randf_range(0.95, 1.45) if near else rng.randf_range(1.2, 2.1))))
 	var leafs := {"tree1": "leaf_tree", "tree2": "leaf_tree", "tree3": "leaf_tree", "treefar": "leaf_tree", "palm": "leaf_palm", "banana": "leaf_banana", "coffee1": "leaf_coffee", "coffee2": "leaf_coffee", "fern": "leaf_fern", "frailejon": "leaf_frail", "paja": "leaf_paja"}
 	var m_trunk := Kit.surf({"fade": 1.0})
 	for s in lists:
-		if leafs.has(s):
+		if s[0] == "@": _scan(s, lists[s], keys[s])
+		elif leafs.has(s):
 			_multi(Kit.mesh("veg_%s_leaf" % s), Kit.leaf(leafs[s], 1.0), lists[s], keys[s], not s in ["fern", "paja"])
 			if not s in ["fern", "paja"]: _multi(Kit.mesh("veg_" + s), m_trunk, lists[s], keys[s])
 		else: _multi(Kit.mesh("prop_" + s), m_solid, lists[s], keys[s])
 	for y in R.H: for x in R.W: if g.sym(Vector2i(x, y)) == "J": _jeep(Vector2i(x, y))
+## Modelos escaneados. Conjuntos: [modelo, filtro, posición, giro, escala]. Variantes: cada instancia toma una distinta.
+const SETS := {
+	"@cajas": [["wooden_military_crate", "", Vector3(0, 0, 0.27), 0.0, 1.0], ["wooden_military_crate", "", Vector3(0, 0, -0.29), PI, 1.0], ["wooden_military_crate", "", Vector3(0.05, 0.44, 0.02), 0.08, 1.0], ["ammo_box", "", Vector3(-0.3, 0.88, 0.05), 0.5, 1.25], ["metal_jerrycan_green", "", Vector3(0.25, 0.88, 0.0), 1.3, 0.8]],
+	"@canastas": [["plastic_crate_02", "", Vector3(-0.28, 0, 0.23), 0.0, 1.05], ["plastic_crate_02", "", Vector3(0.28, 0, 0.23), 0.05, 1.05], ["plastic_crate_02", "", Vector3(-0.28, 0, -0.23), 0.0, 1.05], ["plastic_crate_02", "", Vector3(0.28, 0, -0.23), 0.0, 1.05], ["plastic_crate_02", "", Vector3(-0.27, 0.26, 0.2), 0.04, 1.05], ["plastic_crate_02", "", Vector3(0.28, 0.26, 0.22), 0.0, 1.05], ["plastic_crate_02", "", Vector3(-0.28, 0.26, -0.22), 0.0, 1.05], ["plastic_crate_02", "", Vector3(0.27, 0.26, -0.24), -0.05, 1.05], ["plastic_crate_02", "", Vector3(-0.26, 0.52, 0.2), 0.1, 1.05], ["plastic_crate_02", "", Vector3(0.28, 0.52, -0.1), -0.1, 1.05], ["plastic_crate_02", "", Vector3(-0.24, 0.78, 0.14), 0.3, 1.05]],
+	"@canecas": [["barrel_03", "", Vector3(-0.32, 0, 0.12), 0.0, 1.05], ["barrel_03", "", Vector3(0.33, 0, 0.2), 1.0, 1.05], ["barrel_03", "", Vector3(0.02, 0, -0.38), 2.0, 1.05]],
+	"@pupitre": [["SchoolDesk_01", "", Vector3(0, 0, 0), 0.0, 0.95], ["SchoolChair_01", "", Vector3(0, 0, 0.42), PI, 0.85]], "@silla": [["plastic_monobloc_chair_01", "", Vector3.ZERO, 0.0, 1.0]], "@gas": [["small_lpg_tank", "", Vector3.ZERO, 0.0, 0.95], ["wooden_bucket_01", "", Vector3(0.42, 0, 0.05), 0.4, 1.0]],
+	"@planta": [["portable_generator", "", Vector3.ZERO, 0.0, 1.0]], "@radio": [["vintage_radio_transceiver", "", Vector3.ZERO, 0.0, 1.0]], "@llanta": [["old_tyre", "", Vector3.ZERO, 0.0, 1.0], ["old_tyre", "", Vector3(0.06, 0.16, 0.03), 0.6, 1.0]]}
+const KINDS := {"@roca": ["rock_moss_set_01", "", 0.62, false], "@helecho": ["fern_02", "", 1.1, true], "@anturio": ["anthurium_botany_01", "", 0.9, true], "@calatea": ["calathea_orbifolia_01", "", 1.3, true], "@ortiga": ["nettle_plant", "tall", 3.0, true], "@maleza": ["weed_plant_02", "", 2.2, true], "@tocon": ["tree_stump_01", "", 0.8, false]}
+func _scan(s: String, xs: Array, ks: Array) -> void:
+	if SETS.has(s):
+		var by := {}                                    # una sola tanda por malla aunque se repita en el conjunto
+		for q in SETS[s]:
+			for part in Kit.scan(q[0], q[1]):
+				var o: Transform3D = B.xf(q[2], Vector3(0, q[3], 0), Vector3.ONE * q[4]) * part[1]; var e: Array = by.get_or_add(part[0], [part[2], [], []])
+				for i in xs.size(): e[1].append(xs[i] * o); e[2].append(ks[i] if i < ks.size() else null)
+		for mesh in by: _multi(mesh, by[mesh][0], by[mesh][1], by[mesh][2])
+		return
+	var k: Array = KINDS[s]; var parts := Kit.scan(k[0], k[1], false, k[3])
+	for v in parts.size():
+		var a := []; var b := []
+		for i in xs.size(): if i % parts.size() == v: a.append(xs[i] * Transform3D(Basis.from_scale(Vector3.ONE * k[2])) * parts[v][1]); b.append(ks[i])
+		if a: _multi(parts[v][0], parts[v][2], a, b, not k[3])
+## Objetos cotidianos contra las paredes, sin estorbar el paso ni dar cobertura.
+func _decor() -> void:
+	var L := {}
+	for h in g.m.houses:
+		var r := Rect2i(h[0], h[1], h[2], h[3]); var inner: Array = {"escuela": ["@pupitre", "@pupitre", "@silla"], "tablas": ["@silla", "@planta", "@radio", "@gas"], "iglesia": ["@silla"]}.get(h[4], ["@silla", "@gas", "@silla"])
+		for y in range(r.position.y - 1, r.end.y + 1):
+			for x in range(r.position.x - 1, r.end.x + 1):
+				var p := Vector2i(x, y); if not g.inside(p) or not g.sym(p) in ["f", ".", ",", "p"]: continue
+				var ins := r.has_point(p); if rng.randf() > (0.42 if ins else 0.2): continue
+				if g.units.any(func(u): return u.pos == p) or g.mines.has(p): continue
+				for d in R.DIRS:
+					if g.inside(p + d) and g.sym(p + d) == "W":
+						var n: String = inner[rng.randi() % inner.size()] if ins else ["@llanta", "@gas", "@silla"][rng.randi() % 3]
+						L.get_or_add(n, []).append(B.xf(at(p, 0.08 if ins else 0.0) + Vector3(d.x, 0, d.y) * (0.52 if ins else 0.58), Vector3(0, atan2(-d.x, -d.y) + rng.randf_range(-0.25, 0.25), 0), Vector3.ONE)); break
+	for n in L: _scan(n, L[n], [])
 func _jeep(p: Vector2i) -> void:
 	var j := MeshInstance3D.new(); j.mesh = Kit.mesh("prop_jeep"); j.material_override = m_solid; j.position = (at(p) + at(p + Vector2i.RIGHT)) / 2 + Vector3(0, 0.03, 0); add_child(j)
 

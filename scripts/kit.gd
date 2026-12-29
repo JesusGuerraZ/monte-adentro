@@ -21,6 +21,8 @@ const SURF := """shader_type spatial;
 //COMMON
 uniform sampler2DArray ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tn : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 p1 = vec3(0.020, 0.024, 0.016); uniform vec3 p2 = vec3(0.040, 0.066, 0.030); uniform vec3 p3 = vec3(0.092, 0.122, 0.052); uniform vec3 p4 = vec3(0.205, 0.19, 0.105);
+uniform vec3 vest : source_color = vec3(0.29, 0.31, 0.21); uniform vec4 paint : source_color = vec4(0.0);
 uniform float world_tex = 0.0; uniform float fade = 0.0; uniform float rim = 0.0; uniform vec3 rim_col : source_color = vec3(1.0);
 varying vec3 rp; varying vec3 wp; varying vec3 ln; varying vec4 vc; varying flat float mid;
 vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -31,7 +33,9 @@ void fragment() {
 	int m = int(mid + 0.5); vec3 c = lin(vc.rgb); float ao = vc.a; float r = 0.85; float mt = 0.0; float sp = 0.4; float bump = 0.0; float l = 9.0; float sc = 9.0; float tint = 1.0;
 	vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z;
 	if (m == 1) { vec3 q = floor(rp * 78.0); float n = vn(q * 0.105 + 3.0) * 0.72 + vn(q * 0.29) * 0.34;
-		c = n < 0.37 ? vec3(0.020, 0.024, 0.016) : (n < 0.50 ? vec3(0.040, 0.066, 0.030) : (n < 0.64 ? vec3(0.092, 0.122, 0.052) : vec3(0.205, 0.19, 0.105))); }
+		c = n < 0.37 ? p1 : (n < 0.50 ? p2 : (n < 0.64 ? p3 : p4)); }
+	if (m == 16) { c = vest * (0.35 + vc.r * 1.3); m = 0; }
+	if (paint.a > 0.0 && (m >= 3 && m <= 6)) c = mix(c, paint.rgb * (0.5 + vn(rp * 40.0) * 0.6), paint.a * (m == 6 ? 0.6 : 0.85));
 	if (m == 0 || m == 1) { bump = 0.5; sc = 11.0; r = 0.93; sp = 0.2; }
 	else if (m == 2) { float n = vn(rp * 95.0); c *= 0.9 + 0.2 * vn(rp * 22.0); c = mix(vec3(dot(c, vec3(0.33))), c, 0.86); c = mix(c, c * vec3(1.1, 0.9, 0.86), smoothstep(0.45, 0.8, vn(rp * 34.0 + 9.0)) * 0.4); r = 0.52 + 0.16 * n; sp = 0.4; }
 	else if (m == 3) { mt = 0.75; float n = vn(rp * 60.0) * vn(rp * 210.0); r = 0.36 + 0.3 * n; c = mix(c, vec3(0.23, 0.22, 0.2), smoothstep(0.42, 0.7, n) * 0.5); sp = 0.5; }
@@ -60,6 +64,40 @@ void fragment() {
 	ALBEDO = war_fog(c * mix(0.55, 1.0, ao), wp); ROUGHNESS = r; METALLIC = mt; SPECULAR = sp; AO = ao; AO_LIGHT_AFFECT = 0.25;
 	if (rim > 0.0) EMISSION = rim_col * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
 }"""
+## Personas: piel (0), tela (1), pelo (2) y ojos o calzado (3). CUSTOM1 lleva las coordenadas de textura.
+const MAN := """shader_type spatial;
+render_mode cull_MODE;
+//COMMON
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D tex2 : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : filter_linear_mipmap_anisotropic, hint_normal;
+uniform int kind = 0; uniform float tone = 0.0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform float camo = 0.0; uniform float face = 0.0; uniform float stub = 0.0; uniform float top = 9.0;
+uniform vec3 p1 = vec3(0.020, 0.024, 0.016); uniform vec3 p2 = vec3(0.040, 0.066, 0.030); uniform vec3 p3 = vec3(0.092, 0.122, 0.052); uniform vec3 p4 = vec3(0.205, 0.19, 0.105);
+uniform float rim = 0.0; uniform vec3 rim_col : source_color = vec3(1.0);
+varying vec3 rp; varying vec3 wp; varying vec2 tc; varying float up;
+void vertex() { rp = vec3(UV, UV2.x); tc = CUSTOM1.xy; up = CUSTOM0.r; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+vec3 pat(vec3 p) { vec3 q = floor(p * 78.0); float n = vn(q * 0.105 + 3.0) * 0.72 + vn(q * 0.29) * 0.34; return n < 0.37 ? p1 : (n < 0.50 ? p2 : (n < 0.64 ? p3 : p4)); }
+void fragment() {
+	vec4 t = texture(tex, tc); vec3 c = t.rgb; ROUGHNESS = 0.85; SPECULAR = 0.25;
+	if (kind == 0) {
+		c = pow(t.rgb, vec3(1.0 - tone)) * pow(texture(tex2, tc).rgb + 0.002, vec3(tone)) * mix(vec3(0.60, 0.44, 0.34), vec3(0.95), tone);
+		if (stub > 0.0) { float a = smoothstep(1.676, 1.660, rp.y + abs(rp.x) * -0.12) * smoothstep(1.575, 1.595, rp.y) * smoothstep(-0.02, 0.02, rp.z) * (1.0 - smoothstep(1.0, 0.75, length(vec2(rp.x / 0.029, (rp.y - 1.6515) / 0.0125)))); c = mix(c, c1 * 0.8 + c * 0.12, a * (0.45 + 0.4 * vn(rp * 420.0))); } float oil = vn(rp * 140.0); ROUGHNESS = 0.50 + 0.16 * oil; SPECULAR = 0.42; BACKLIGHT = c * vec3(0.16, 0.05, 0.03);
+		if (face > 0.0 && rp.y > 1.55) { float n = vn(vec3(rp.x * 26.0 + rp.y * 22.0, rp.y * 34.0, 4.0)); c = mix(c, n < 0.42 ? p1 * 1.2 : (n < 0.6 ? p2 * 1.3 : c), face * 0.82); ROUGHNESS = 0.8; } }
+	else if (kind == 1) { float l = t.r * 1.25; vec3 q = up > 0.5 ? c1 : c2; if (camo > 0.5) q = pat(rp); c = q * (0.12 + l * l * 0.95); ROUGHNESS = 0.92; SPECULAR = 0.15; }
+	else if (kind == 2) { if (t.a < 0.4 || rp.y > top - max(rp.z, 0.0) * -0.05) discard; c = c1 * (0.25 + t.r * 1.9); ROUGHNESS = 0.55; SPECULAR = 0.35; }
+	else { if (t.a < 0.5) discard; ROUGHNESS = 0.18 + 0.4 * step(0.5, face); SPECULAR = 0.5; }
+	if (kind == 1) { vec3 d1 = dFdx(VERTEX), d2 = dFdy(VERTEX); vec2 u1 = dFdx(tc), u2 = dFdy(tc); vec3 a = cross(d2, NORMAL), b = cross(NORMAL, d1); vec3 T = a * u1.x + b * u2.x; vec3 B = a * u1.y + b * u2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+		vec2 m = texture(nrm, tc).xy * 2.0 - 1.0; NORMAL = normalize(NORMAL + (T * k * m.x - B * k * m.y) * 1.1); }
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	ALBEDO = war_fog(c, wp); if (rim > 0.0) EMISSION = rim_col * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
+}"""
+## Modelos escaneados de Poly Haven: color, normal y (oclusión, rugosidad, metal).
+const SCAN := """shader_type spatial;
+render_mode cull_MODE;
+//COMMON
+uniform sampler2D ta : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D tn : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2D tr : filter_linear_mipmap; uniform float leaf = 0.0; uniform vec3 tint = vec3(1.0);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; if (leaf > 0.5) VERTEX.xz += vec2(sin(TIME * 1.4 + wp.x * 2.0), cos(TIME * 1.1 + wp.z * 2.0)) * 0.03 * max(VERTEX.y, 0.0); }
+void fragment() { vec4 a = texture(ta, UV); if (leaf > 0.5 && (a.a < 0.4 || !IN_SHADOW_PASS && cutaway(wp, FRAGCOORD.xy))) discard; vec3 r = texture(tr, UV).rgb; vec3 c = a.rgb * tint;
+	ALBEDO = war_fog(c * mix(0.6, 1.0, r.r), wp); NORMAL_MAP = texture(tn, UV).xyz; ROUGHNESS = r.g; METALLIC = r.b * 0.8; AO = r.r; AO_LIGHT_AFFECT = 0.25; if (leaf > 0.5) { BACKLIGHT = c * vec3(0.6, 0.7, 0.3); METALLIC = 0.0; ROUGHNESS = max(r.g, 0.5); SPECULAR = 0.3; } }"""
 const TERRAIN := """shader_type spatial;
 //COMMON
 uniform sampler2DArray ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -149,13 +187,35 @@ static func terrain() -> ShaderMaterial:
 static func leaf(tex: String, sway := 1.0) -> ShaderMaterial:
 	if not texs.has(tex): texs[tex] = ImageTexture.create_from_image(image(tex))
 	var m := ShaderMaterial.new(); m.shader = shader("leaf", LEAF); m.set_shader_parameter("tex", texs[tex]); m.set_shader_parameter("sway", sway); return m
+static func man(kind: int, p := {}) -> ShaderMaterial:
+	var two := kind == 2; var m := ShaderMaterial.new(); m.shader = shader("man%s" % two, MAN.replace("cull_MODE", "cull_disabled" if two else "cull_back")); m.set_shader_parameter("kind", kind)
+	for k in p: m.set_shader_parameter(k, load("res://assets/gente/" + p[k]) if p[k] is String else p[k])
+	return m
+## Piezas de un modelo escaneado: [malla, posición, material]. `join` conserva el conjunto; si no, cada variante queda centrada en su base.
+static var scans := {}
+static func scan(n: String, only := "", join := true, leaf := false) -> Array:
+	var key := n + only
+	if not scans.has(key):
+		var out := []; var root: Node = load("res://assets/ph/%s/%s.gltf" % [n, n]).instantiate(); var box := AABB(); var mats := {}
+		for q in root.find_children("*", "MeshInstance3D", true, false):
+			if only and not String(q.name).contains(only): continue
+			var x: Transform3D = q.transform; var p: Node = q.get_parent()
+			while p != root and p is Node3D: x = p.transform * x; p = p.get_parent()
+			var b: AABB = x * q.mesh.get_aabb(); box = b if out.is_empty() else box.merge(b)
+			var sm: BaseMaterial3D = q.mesh.surface_get_material(0)
+			if not mats.has(sm):
+				var m := ShaderMaterial.new(); m.shader = shader("scan%s" % leaf, SCAN.replace("cull_MODE", "cull_disabled" if leaf else "cull_back")); m.set_shader_parameter("leaf", float(leaf)); m.set_shader_parameter("ta", sm.albedo_texture); m.set_shader_parameter("tn", sm.normal_texture); m.set_shader_parameter("tr", sm.roughness_texture); mats[sm] = m
+			out.append([q.mesh, x if join else Transform3D(Basis(), -Vector3(b.get_center().x, b.position.y, b.get_center().z)) * x, mats[sm]])
+		if join: for o in out: o[1] = Transform3D(Basis(), -Vector3(box.get_center().x, box.position.y, box.get_center().z)) * o[1]
+		root.free(); scans[key] = out
+	return scans[key]
 static func plain(n: String, src: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = shader(n, src); return m
 
 const FMT := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-static func surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedByteArray, uv: PackedVector2Array, uv2: PackedVector2Array, ix = null, bones = null, w = null) -> ArrayMesh:
+static func surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedByteArray, uv: PackedVector2Array, uv2: PackedVector2Array, ix = null, bones = null, w = null, tc = null) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_CUSTOM0] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_BONES] = bones; a[Mesh.ARRAY_WEIGHTS] = w
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, FMT); return m
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_CUSTOM0] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; a[Mesh.ARRAY_BONES] = bones; a[Mesh.ARRAY_WEIGHTS] = w; a[Mesh.ARRAY_CUSTOM1] = tc
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, FMT if tc == null else FMT | Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT); return m
 
 static func mesh(name: String) -> ArrayMesh:
 	if meshes.has(name): return meshes[name]
@@ -165,4 +225,5 @@ static func mesh(name: String) -> ArrayMesh:
 	var uv := f.get_buffer(nv * 8).to_vector2_array(); var uv2 := f.get_buffer(nv * 8).to_vector2_array(); var ix := f.get_buffer(nf * 12).to_int32_array()
 	var b = null; var w = null
 	if sk: b = f.get_buffer(nv * 16).to_int32_array(); w = f.get_buffer(nv * 16).to_float32_array()
-	meshes[name] = surface(v, n, c, uv, uv2, ix, b, w); return meshes[name]
+	var tc = f.get_buffer(nv * 8).to_float32_array() if sk == 3 else null
+	meshes[name] = surface(v, n, c, uv, uv2, ix, b, w, tc); return meshes[name]
