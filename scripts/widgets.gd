@@ -43,7 +43,7 @@ class Item extends Control:
 		if size.x < 60: return                       # primer cuadro, aún sin tamaño
 		var a := clampf((t - delay) * 3.5, 0, 1); a = 1 - pow(1 - a, 3); var x := (1 - a) * -60
 		draw_colored_polygon(PackedVector2Array([Vector2(x, 3), Vector2(x + 14 + h * (size.x - 34), 3), Vector2(x + 4 + h * (size.x - 44), size.y - 3), Vector2(x, size.y - 3)]) if h > 0.01 else PackedVector2Array([Vector2(x, 3), Vector2(x + 5, 3), Vector2(x + 5, size.y - 3), Vector2(x, size.y - 3)]), Color(GOLD, a * (0.35 + 0.65 * h) if not main else a))
-		draw_string(font, Vector2(x + 22 + h * 14, size.y / 2 + fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PAPER.lerp(INK, h), a))
+		draw_string(font, Vector2(x + 22 + h * 14, size.y / 2 + fs * 0.35), tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PAPER.lerp(INK, h), a))
 
 class Dial extends Control:
 	## Medidor circular del porcentaje de acierto.
@@ -55,7 +55,7 @@ class Dial extends Control:
 		draw_arc(c, 64, 0, TAU, 72, Color(PAPER, 0.12), 10, true); draw_arc(c, 64, -PI / 2, -PI / 2 + TAU * maxf(0.002, val / 100), 72, col, 10, true)
 		draw_arc(c, 53, 0, TAU, 60, Color(PAPER, 0.08), 3, true)
 		if crit > 0.5: draw_arc(c, 53, -PI / 2, -PI / 2 + TAU * crit / 100, 60, GOLD, 3, true)
-		draw_string(font, c + Vector2(-60, 15), "%d%%" % roundi(val), HORIZONTAL_ALIGNMENT_CENTER, 120, 42, PAPER); draw_string(font, c + Vector2(-60, 33), "acierto", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(PAPER, 0.6))
+		draw_string(font, c + Vector2(-60, 15), "%d%%" % roundi(val), HORIZONTAL_ALIGNMENT_CENTER, 120, 42, PAPER); draw_string(font, c + Vector2(-60, 33), tr("acierto"), HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(PAPER, 0.6))
 
 class Card extends Control:
 	## Ficha de soldado: retrato, vida, acciones y estado.
@@ -78,7 +78,7 @@ class Card extends Control:
 			var cx := 14 * h; var good: bool = u.state in ["ok", "evac"]; draw_rect(Rect2(cx, 0, 188, 38), Color(INK.lerp(RED, hurt * 0.7), 0.88)); draw_rect(Rect2(cx, 0, 4 + 2 * h, 38), GOLD if on else BLUE)
 			if tex: draw_texture_rect_region(tex, Rect2(cx + 6, 0, 40, 38), Rect2(70, 25, 180, 171), Color.WHITE if good else Color(0.4, 0.4, 0.4))
 			draw_string(font, Vector2(cx + 54, 18), u.name.get_slice(" ", 1 if u.name.get_slice(" ", 0) in ["Prof.", "Padre", "Doña"] else 0), HORIZONTAL_ALIGNMENT_LEFT, 80, 16, Color(PAPER, 1.0 if good else 0.5))
-			if u.state != "ok": draw_string(font, Vector2(cx + 54, 34), {"evac": "A salvo", "tied": "Retenido", "dead": "Muerto", "down": "Caído"}.get(u.state, ""), HORIZONTAL_ALIGNMENT_LEFT, 120, 13, GREEN if u.state == "evac" else RED); return
+			if u.state != "ok": draw_string(font, Vector2(cx + 54, 34), tr({"evac": "A salvo", "tied": "Retenido", "dead": "Muerto", "down": "Caído"}.get(u.state, "")), HORIZONTAL_ALIGNMENT_LEFT, 120, 13, GREEN if u.state == "evac" else RED); return
 			for i in u.max: draw_rect(Rect2(cx + 54 + i * 15, 25, 13, 6), GREEN if i < hp else Color(PAPER, 0.13))
 			if not u.npc: for i in 2: draw_rect(Rect2(cx + 142 + i * 18, 8, 13, 7), GOLD if i < u.ap else Color(PAPER, 0.15))
 			return
@@ -86,10 +86,10 @@ class Card extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + w, 0), Vector2(x + w - 12, 60), Vector2(x, 60)]), Color(INK.lerp(RED, hurt * 0.7), 0.88)); draw_rect(Rect2(x, 0, 4 + 2 * h, 60), GOLD if on else (GREEN if u.side == "mil" else BLUE))
 		if tex: draw_texture_rect_region(tex, Rect2(x + 6, 0, 58, 60), Rect2(60, 20, 200, 207), Color(1, 1, 1, a) if ok else Color(0.4, 0.4, 0.4))
 		draw_string(font, Vector2(x + 72, 21), u.nick if u.side == "mil" else u.name.get_slice(" ", 1 if u.name.get_slice(" ", 0) in ["Prof.", "Padre", "Doña"] else 0), HORIZONTAL_ALIGNMENT_LEFT, 112, 18, Color(PAPER, a))
-		if not ok: draw_string(font, Vector2(x + 72, 45), {"down": "Caído: %d turnos" % u.bleed if u.bleed else "Estable", "dead": "Muerto", "evac": "A salvo"}.get(u.state, ""), HORIZONTAL_ALIGNMENT_LEFT, 112, 14, RED if u.state != "evac" else GREEN); return
+		if not ok: draw_string(font, Vector2(x + 72, 45), {"down": tr("Caído: %d turnos") % u.bleed if u.bleed else tr("Estable"), "dead": tr("Muerto"), "evac": tr("A salvo")}.get(u.state, ""), HORIZONTAL_ALIGNMENT_LEFT, 112, 14, RED if u.state != "evac" else GREEN); return
 		var bw: float = 108.0 / u.max
 		for i in u.max: draw_rect(Rect2(x + 72 + i * bw, 28, bw - 2, 8), Color(PAPER, 0.13)); draw_rect(Rect2(x + 72 + i * bw, 28, (bw - 2) * clampf(hp - i, 0, 1), 8), GREEN if u.hp > u.max * 0.4 else RED)
 		for i in (0 if u.npc else maxi(2, u.ap)): draw_colored_polygon(PackedVector2Array([Vector2(x + 72 + i * 20, 43), Vector2(x + 86 + i * 20, 43), Vector2(x + 82 + i * 20, 51), Vector2(x + 72 + i * 20, 51)]), GOLD if i < u.ap else Color(PAPER, 0.15))
 		var st := "Vigila" if u.ow else ("Cubierto" if u.hunk else ("Suprimido" if u.supp_by >= 0 else ""))
-		if st: draw_string(font, Vector2(x + 118, 52), st, HORIZONTAL_ALIGNMENT_LEFT, 70, 13, GOLD)
+		if st: draw_string(font, Vector2(x + 118, 52), tr(st), HORIZONTAL_ALIGNMENT_LEFT, 70, 13, GOLD)
 

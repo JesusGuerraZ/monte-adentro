@@ -1,10 +1,10 @@
 extends SceneTree
-## Capturas de cine y de pantallas de campaña: -s tests/cine.gd -- <carpeta> <cine|cine2|ui>
+## Capturas de cine y de pantallas de campaña: -s tests/cine.gd -- <carpeta> <cine|cine2|ui> [idioma 0-2]
 const Camp = preload("res://scripts/camp.gd")
 const Opts = preload("res://scripts/opts.gd")
 var m; var dir: String
 func _initialize() -> void:
-	dir = OS.get_cmdline_user_args()[0]; Camp.path = "user://prueba_%s.json" % OS.get_cmdline_user_args()[1]; Opts.path = "user://prueba.cfg"; Camp.fresh(); Camp.save()
+	dir = OS.get_cmdline_user_args()[0]; Camp.path = "user://prueba_%s.json" % OS.get_cmdline_user_args()[1]; Opts.path = "user://prueba.cfg"; Opts.save("idioma", int(OS.get_cmdline_user_args()[2]) if OS.get_cmdline_user_args().size() > 2 else -1); Camp.fresh(); Camp.save()
 	m = load("res://main.tscn").instantiate(); root.add_child(m); run()
 func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -42,5 +42,5 @@ func ui() -> void:
 	ed._tab(1); await create_timer(2.5).timeout; await shot("e1_azar"); await ed._close(1); await create_timer(0.9).timeout; U.editor._tab(2); U.editor._pick("vest", 1); await create_timer(2.0).timeout; await shot("e2_otro"); await U.editor._close(0); await create_timer(0.4).timeout; await shot("e3_escuadra")
 	Camp.d.choice = 2; U.decide(); await create_timer(0.8).timeout; await shot("u6_decision"); Camp.d.choice = -1; U.clear()
 	for q in m.g.units: if q.side == "civ": q.state = "evac"
-	m.g.over = "win"; U.results(true, m.g, ["+45 suministros", "Jaguar asciende a Dragoneante", "Cóndor queda en la enfermería una misión"]); await create_timer(2.0).timeout; await shot("u7_resultado")
+	m.g.over = "win"; U.results(true, m.g, [["+%s suministros", 45], ["%s asciende a %s", "Jaguar", "Dragoneante"], ["%s queda en la enfermería una misión", "Cóndor"]]); await create_timer(2.0).timeout; await shot("u7_resultado")
 	m.hud.show_panel("opciones"); await create_timer(0.4).timeout; await shot("u8_opciones"); m.hud.show_panel("sueltas"); await create_timer(0.4).timeout; await shot("u9_sueltas"); m.hud.show_panel("creditos"); await create_timer(0.4).timeout; await shot("ua_creditos")

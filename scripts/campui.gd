@@ -70,7 +70,7 @@ func decide() -> void:
 	var c := Story.choice(Camp.d); clear(); hud.bars(true); dim(0.55); var v := VBoxContainer.new(); v.set_anchors_preset(PRESET_CENTER); v.offset_left = -400; v.offset_right = 400; v.offset_top = -230; v.offset_bottom = 230; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 16); add_child(v)
 	v.add_child(label(c.who, 20, W.GOLD)); v.add_child(label(c.txt, 30, W.PAPER, 800)); var sp := Control.new(); sp.custom_minimum_size.y = 14; v.add_child(sp); var got := [-1]
 	for i in c.opts.size():
-		var b: Button = hud.btn(Button.new(), "%s\n%s" % [c.opts[i].t, c.opts[i].note], 20); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 84; b.pressed.connect(func(): got[0] = i; next.emit()); v.add_child(b)
+		var b: Button = hud.btn(Button.new(), "%s\n%s" % [tr(c.opts[i].t), tr(c.opts[i].note)], 20); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 84; b.pressed.connect(func(): got[0] = i; next.emit()); v.add_child(b)
 	while got[0] < 0: await next
 	Camp.choose(got[0]); hud.main.sfx.hit("sting" if c.opts[got[0]].get("legit", 0) < -10 else "ok"); clear(); hud.bars(false)
 
@@ -82,10 +82,10 @@ func results(win: bool, g, notes: Array) -> void:
 	var n := func(f: Callable) -> int: return g.units.filter(f).size()
 	var civ: int = n.call(func(u): return u.side == "civ"); var safe: int = n.call(func(u): return u.side == "civ" and (u.state == "evac" or u.npc and u.state == "ok")); var lost: int = n.call(func(u): return u.side == "mil" and u.state == "dead"); var cap: int = n.call(func(u): return u.state == "captured")
 	var rows := [["Se entregaron", str(cap), W.GREEN if cap else W.PAPER], ["Bajas propias", str(lost), W.RED if lost else W.GREEN], ["Turnos", str(g.turn), W.PAPER], ["Legitimidad", str(g.legit), W.GREEN if g.legit >= 50 else W.RED]]
-	if civ: rows.push_front(["Civiles a salvo", "%d de %d" % [safe, civ], W.GREEN if safe == civ else W.GOLD])
+	if civ: rows.push_front(["Civiles a salvo", tr("%d de %d") % [safe, civ], W.GREEN if safe == civ else W.GOLD])
 	for i in rows.size():
 		var h := HBoxContainer.new(); var a := label(rows[i][0], 22); a.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(a); h.add_child(label(rows[i][1], 26, rows[i][2])); v.add_child(h); _pop(h, 0.4 + i * 0.13)
-	for i in notes.size(): var l := label(notes[i], 18, W.RED if "murió" in notes[i] else (W.GREEN if "asciende" in notes[i] or "+" in notes[i] else W.GOLD)); v.add_child(l); _pop(l, 1.1 + i * 0.16)
+	for i in notes.size(): var q: String = notes[i][0]; var l := label(tr(q) % notes[i].slice(1).map(func(x): return tr(str(x))), 18, W.RED if "murió" in q else (W.GREEN if "asciende" in q or "+" in q else W.GOLD)); v.add_child(l); _pop(l, 1.1 + i * 0.16)
 	var sp := Control.new(); sp.custom_minimum_size.y = 10; v.add_child(sp); var m = hud.main
 	if win: hud._menu(v, [["Continuar", func(): m.after_win()]])
 	else: hud._menu(v, [["Reintentar misión", func(): m.go("deploy")], ["Volver al campamento" if Camp.single < 0 else "Menú principal", func(): m.go("hub" if Camp.single < 0 else "title")]])
@@ -93,7 +93,7 @@ func _pop(c: Control, d: float) -> void: c.modulate.a = 0; var tw := create_twee
 
 func ending() -> void:
 	clear(); hud.main.sfx.music("final"); await cards(Story.ending(Camp.d)); clear(); dim(0.85); var v := VBoxContainer.new(); v.set_anchors_preset(PRESET_CENTER); v.offset_left = -360; v.offset_right = 360; v.offset_top = -260; v.offset_bottom = 260; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); add_child(v)
-	v.add_child(label("Fin del Acto I", 21, W.GOLD)); v.add_child(label(Story.ending_name(Camp.d), 60)); v.add_child(label("Civiles a salvo: %d. Enemigos que se entregaron: %d. %s\n\nLa legitimidad terminó en %d. Otras decisiones llevan a otros finales." % [Camp.d.saved, Camp.d.captured, "Toda la escuadra volvió." if Camp.d.lost.is_empty() else "Soldados que no volvieron: %d." % Camp.d.lost.size(), Camp.d.legit], 21, W.PAPER, 700))
+	v.add_child(label("Fin del Acto I", 21, W.GOLD)); v.add_child(label(Story.ending_name(Camp.d), 60)); v.add_child(label(tr("Civiles a salvo: %d. Enemigos que se entregaron: %d. %s\n\nLa legitimidad terminó en %d. Otras decisiones llevan a otros finales.") % [Camp.d.saved, Camp.d.captured, tr("Toda la escuadra volvió.") if Camp.d.lost.is_empty() else tr("Soldados que no volvieron: %d.") % Camp.d.lost.size(), Camp.d.legit], 21, W.PAPER, 700))
 	hud._menu(v, [["Leer el archivo histórico", func(): hub(3)], ["Menú principal", func(): hud.main.go("title")]])
 
 # ---------- campamento ----------
@@ -102,7 +102,7 @@ func hub(t := 0) -> void:
 	var top := HBoxContainer.new(); top.set_anchors_preset(PRESET_TOP_WIDE); top.offset_left = 60; top.offset_right = -60; top.offset_top = 34; top.offset_bottom = 96; top.add_theme_constant_override("separation", 10); add_child(top)
 	var names := ["Misión", "Escuadra", "Taller", "Archivo"]
 	for i in 4:
-		var b: Button = hud.btn(Button.new(), names[i] + ("  •" if i == 1 and d.roster.any(Camp.pending) else ""), 22); hud.btn_style(b, i == t); b.custom_minimum_size = Vector2(150, 52); b.pressed.connect(func(): hud.main.sfx.hit("ui"); hub(i)); top.add_child(b)
+		var b: Button = hud.btn(Button.new(), tr(names[i]) + ("  •" if i == 1 and d.roster.any(Camp.pending) else ""), 22); hud.btn_style(b, i == t); b.custom_minimum_size = Vector2(150, 52); b.pressed.connect(func(): hud.main.sfx.hit("ui"); hub(i)); top.add_child(b)
 	var sp := Control.new(); sp.size_flags_horizontal = SIZE_EXPAND_FILL; top.add_child(sp); top.add_child(_meter("Legitimidad", d.legit, "La confianza de la gente. Con 70 o más te avisan de las minas; con menos de 30, el enemigo te espera con más hombres.")); top.add_child(_meter("Suministros", d.sup, "Pagan las mejoras del taller. Se ganan al cumplir misiones y al capturar en vez de matar."))
 	var x: Button = hud.btn(Button.new(), "Menú", 18); x.pressed.connect(func(): hud.main.go("title")); top.add_child(x)
 	body = Control.new(); body.set_anchors_preset(PRESET_FULL_RECT); body.offset_left = 60; body.offset_right = -60; body.offset_top = 124; body.offset_bottom = -50; body.mouse_filter = MOUSE_FILTER_IGNORE; add_child(body)
@@ -116,10 +116,10 @@ func _mission() -> void:
 	_at(MapView.new(hud.bold, d.mission, d.done), Rect2(0, 0, 780, 706))
 	var p := box(); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); p.add_child(v); _at(p, Rect2(810, 0, 670, 706))
 	if d.done: v.add_child(label("El Acto I terminó", 40)); v.add_child(label("Gracias por jugar la beta. Puedes repetir cualquier misión desde el menú principal.", 21, W.PAPER, 620)); hud._menu(v, [["Ver el final otra vez", func(): ending()]]); return
-	v.add_child(label("%s · %s" % [m.place, m.when], 17, W.GOLD, 620)); v.add_child(label(m.name, 46)); v.add_child(label(m.goal, 22, W.PAPER, 620)); v.add_child(label("Enemigo: %s.   Pone a prueba: %s." % [m.foe, m.learn.to_lower()], 17, Color(W.PAPER, 0.7), 620))
+	v.add_child(label("%s · %s" % [tr(m.place), tr(m.when)], 17, W.GOLD, 620)); v.add_child(label(m.name, 46)); v.add_child(label(m.goal, 22, W.PAPER, 620)); v.add_child(label(tr("Enemigo: %s.   Pone a prueba: %s.") % [tr(m.foe), tr(m.learn).to_lower()], 17, Color(W.PAPER, 0.7), 620))
 	if d.legit >= 70: v.add_child(label("La comunidad marcó algunas minas en el terreno.", 17, W.GREEN))
 	elif d.legit < 30: v.add_child(label("Nadie quiso hablar. El enemigo sabe que vienen.", 17, W.RED))
-	v.add_child(label("Quiénes van  ·  %d de 4" % d.picks.size(), 24)); var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
+	v.add_child(label(tr("Quiénes van  ·  %d de 4") % d.picks.size(), 24)); var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); v.add_child(gr)
 	for u in d.roster:
 		var on: bool = d.picks.has(u.uid); var b := Pick.new(hud, u, on); b.pressed.connect(func():
 			if u.hurt > 0: hud.main.sfx.hit("no"); return
@@ -136,14 +136,14 @@ func _squad() -> void:
 	for u in order:
 		var pe := Camp.pending(u); var p := box(Color(W.INK, 0.9), W.GOLD if pe else Color(W.PAPER, 0.25), 14); p.custom_minimum_size = Vector2(726, 226); gr.add_child(p); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); p.add_child(h)
 		var pic := TextureRect.new(); pic.texture = hud.portraits.get(Camp.face(u)); pic.custom_minimum_size = Vector2(150, 160); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; h.add_child(pic)
-		var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 5); h.add_child(v); v.add_child(label("%s  «%s»" % [u.name, u.nick], 25)); var t := Camp.tier(u)
-		var nx := "" if t > 2 else "  ·  siguiente ascenso: %d de %d de experiencia" % [u.xp, Camp.XP[t]]; v.add_child(label("%s, %s%s" % [Camp.RANKS[t], hud.CLASS_NAMES[u.cls].to_lower(), nx], 18, W.GOLD))
+		var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 5); h.add_child(v); v.add_child(label(tr("%s  «%s»") % [tr(u.name), u.nick], 25)); var t := Camp.tier(u)
+		var nx := "" if t > 2 else "  ·  " + tr("siguiente ascenso: %d de %d de experiencia") % [u.xp, Camp.XP[t]]; v.add_child(label("%s, %s%s" % [tr(Camp.RANKS[t]), tr(hud.CLASS_NAMES[u.cls]).to_lower(), nx], 18, W.GOLD))
 		if u.hurt: v.add_child(label("En la enfermería. Vuelve después de la próxima misión.", 18, W.RED))
-		for k in u.perks: v.add_child(label("%s: %s" % [R.PERKS[k][2], R.PERKS[k][3]], 18, W.GREEN, 520))
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); var ed: Button = hud.btn(Button.new(), "Personalizar", 17); ed.pressed.connect(func(): hud.main.sfx.hit("ui"); custom(u)); row.add_child(ed); row.add_child(label("Accesorio: " + R.KITS[u.kit][0], 17, W.BLUE if u.kit else Color(W.PAPER, 0.65)))
+		for k in u.perks: v.add_child(label("%s: %s" % [tr(R.PERKS[k][2]), tr(R.PERKS[k][3])], 18, W.GREEN, 520))
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); var ed: Button = hud.btn(Button.new(), "Personalizar", 17); ed.pressed.connect(func(): hud.main.sfx.hit("ui"); custom(u)); row.add_child(ed); row.add_child(label(tr("Accesorio: %s") % tr(R.KITS[u.kit][0]), 17, W.BLUE if u.kit else Color(W.PAPER, 0.65)))
 		if pe:
 			v.add_child(label("Elige una mejora:", 17)); var o := HBoxContainer.new(); o.add_theme_constant_override("separation", 8); v.add_child(o)
-			for k in Camp.options(u): var b: Button = hud.btn(Button.new(), "%s\n%s" % [R.PERKS[k][2], R.PERKS[k][3]], 17, true); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(240, 74); b.pressed.connect(func(): u.perks.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(1)); o.add_child(b)
+			for k in Camp.options(u): var b: Button = hud.btn(Button.new(), "%s\n%s" % [tr(R.PERKS[k][2]), tr(R.PERKS[k][3])], 17, true); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(240, 74); b.pressed.connect(func(): u.perks.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(1)); o.add_child(b)
 		elif u.perks.is_empty(): v.add_child(label("La experiencia se gana cumpliendo misiones y capturando enemigos. Matar no da nada.", 17, Color(W.PAPER, 0.65), 520))
 		var fill := Control.new(); fill.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(fill); v.add_child(row)
 
@@ -164,7 +164,7 @@ class Editor extends Control:
 	func _ready() -> void:
 		var hud = ui.hud; var svc := SubViewportContainer.new(); svc.stretch = true; svc.position = Vector2(0, 0); svc.size = Vector2(770, 900); add_child(svc); svc.add_child(vp); svc.gui_input.connect(_drag)
 		_stage(vp, cam, true); _stage(tv, tcam, false); tv.size = Vector2i(208, 208); tv.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(tv)
-		var t: Label = ui.label("%s, %s" % [Camp.RANKS[Camp.tier(u)], hud.CLASS_NAMES[u.cls].to_lower()], 22, W.GOLD); t.position = Vector2(48, 34); add_child(t)
+		var t: Label = ui.label("%s, %s" % [tr(Camp.RANKS[Camp.tier(u)]), tr(hud.CLASS_NAMES[u.cls]).to_lower()], 22, W.GOLD); t.position = Vector2(48, 34); add_child(t)
 		var tip: Label = ui.label("Arrastra para girar  ·  rueda para acercar", 16, Color(W.PAPER, 0.7)); tip.position = Vector2(48, 850); add_child(tip)
 		var v := VBoxContainer.new(); v.position = Vector2(800, 30); v.size = Vector2(752, 840); v.add_theme_constant_override("separation", 12); add_child(v)
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h); _edit(h, "Nombre", "name", 26, 440); _edit(h, "Apodo", "nick", 12, 300)
@@ -184,7 +184,7 @@ class Editor extends Control:
 			var bg := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(14, 9); bg.mesh = qm; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.colors = PackedColorArray([Color("56655a"), Color("161c18")]); gt.gradient = gr; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.42); gt.fill_to = Vector2(0.5, 0.95); m.albedo_texture = gt; bg.material_override = m; bg.position = Vector3(0, 1.4, -3.2); v.add_child(bg)
 			var fl := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.75; cy.bottom_radius = 0.8; cy.height = 0.08; cy.radial_segments = 96; fl.mesh = cy; fl.position.y = -0.04; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("171c17"); fm.roughness = 0.5; fl.material_override = fm; v.add_child(fl)
 	func _edit(h: Control, t: String, k: String, n: int, w: float) -> void:
-		var v := VBoxContainer.new(); v.add_child(ui.label(t, 15, Color(W.PAPER, 0.65))); var e := LineEdit.new(); e.text = u[k]; e.max_length = n; e.custom_minimum_size = Vector2(w, 42); e.add_theme_font_size_override("font_size", 21); e.add_theme_stylebox_override("normal", ui.hud.style(Color("262d21"), W.GOLD, 3, 8)); v.add_child(e); h.add_child(v)
+		var v := VBoxContainer.new(); v.add_child(ui.label(t, 15, Color(W.PAPER, 0.65))); var e := LineEdit.new(); e.text = tr(u[k]); e.max_length = n; e.custom_minimum_size = Vector2(w, 42); e.add_theme_font_size_override("font_size", 21); e.add_theme_stylebox_override("normal", ui.hud.style(Color("262d21"), W.GOLD, 3, 8)); v.add_child(e); h.add_child(v)
 		e.text_changed.connect(func(s: String): if s.strip_edges(): u[k] = s.strip_edges())
 		e.text_submitted.connect(func(_s): e.release_focus())
 	func _box(on: bool, c := Color("20271f")) -> StyleBoxFlat:
@@ -252,30 +252,30 @@ func _shop() -> void:
 		if k == "": continue
 		var q: Array = R.KITS[k]; var own: bool = Camp.d.kits.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.BLUE); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v); _at(p, Rect2((n % 3) * 498, 540 + (n / 3) * 218, 482, 204)); n += 1
 		v.add_child(label(q[0], 27)); v.add_child(label(q[1], 19, W.PAPER, 440)); var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
-		var can: bool = not own and Camp.d.sup >= q[2]; var b: Button = hud.btn(Button.new(), ("Lo lleva " + Camp.d.roster.filter(func(o): return o.kit == k)[0].nick if Camp.d.roster.any(func(o): return o.kit == k) else "Listo: asígnalo en Personalizar") if own else ("Conseguir por %d suministros" % q[2] if can else "Faltan %d suministros" % (q[2] - Camp.d.sup)), 19, can); b.custom_minimum_size.y = 46; b.disabled = not can
+		var can: bool = not own and Camp.d.sup >= q[2]; var b: Button = hud.btn(Button.new(), (tr("Lo lleva %s") % Camp.d.roster.filter(func(o): return o.kit == k)[0].nick if Camp.d.roster.any(func(o): return o.kit == k) else "Listo: asígnalo en Personalizar") if own else (tr("Conseguir por %d suministros") % q[2] if can else tr("Faltan %d suministros") % (q[2] - Camp.d.sup)), 19, can); b.custom_minimum_size.y = 46; b.disabled = not can
 		b.pressed.connect(func(): Camp.d.sup -= q[2]; Camp.d.kits.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(2)); v.add_child(b)
 	for k in Camp.UPG:
 		var q: Array = Camp.UPG[k]; var own: bool = Camp.d.upg.has(k); var p := box(Color(W.INK, 0.9), W.GREEN if own else W.GOLD); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); _at(p, Rect2((i % 2) * 750, 46 + (i / 2) * 222, 730, 206)); i += 1
 		v.add_child(label(q[0], 32)); v.add_child(label(q[1], 21, W.PAPER, 680)); var sp := Control.new(); sp.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp)
-		var b: Button = hud.btn(Button.new(), "Instalado" if own else ("Conseguir por %d suministros" % q[2] if Camp.d.sup >= q[2] else "Faltan %d suministros" % (q[2] - Camp.d.sup)), 20, not own and Camp.d.sup >= q[2]); b.custom_minimum_size.y = 50; b.disabled = own or Camp.d.sup < q[2]
+		var b: Button = hud.btn(Button.new(), "Instalado" if own else (tr("Conseguir por %d suministros") % q[2] if Camp.d.sup >= q[2] else tr("Faltan %d suministros") % (q[2] - Camp.d.sup)), 20, not own and Camp.d.sup >= q[2]); b.custom_minimum_size.y = 50; b.disabled = own or Camp.d.sup < q[2]
 		b.pressed.connect(func(): Camp.d.sup -= q[2]; Camp.d.upg.append(k); Camp.save(); hud.main.sfx.hit("good"); hub(2)); v.add_child(b)
 	body = page
 
 func _memory() -> void:
 	var sc := ScrollContainer.new(); _at(sc, Rect2(0, 0, 1480, 706)); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 16); v.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(v); var n := Story.unlocked(Camp.d)
 	for i in Story.MEMORIA.size():
-		if i >= n: v.add_child(label("%d páginas más se abren al avanzar en la campaña." % (Story.MEMORIA.size() - n), 19, Color(W.PAPER, 0.6))); break
+		if i >= n: v.add_child(label(tr("%d páginas más se abren al avanzar en la campaña.") % (Story.MEMORIA.size() - n), 19, Color(W.PAPER, 0.6))); break
 		var q: Array = Story.MEMORIA[i]; var p := box(Color("1d1a14", 0.95), Color("a98f5a"), 22); p.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_child(p); var w := VBoxContainer.new(); w.add_theme_constant_override("separation", 6); p.add_child(w); w.add_child(label(q[0], 28)); var t := label(q[1], 21, Color("e4dcc4"), 1100); w.add_child(t)
-		if q[2]: w.add_child(label("Fuente: " + q[2], 17, Color("a98f5a"), 1100))
+		if q[2]: w.add_child(label(tr("Fuente: %s") % q[2], 17, Color("a98f5a"), 1100))
 
 class Pick extends Button:
 	func _init(hud, u: Dictionary, on: bool) -> void:
-		hud.btn(self, "", 15); hud.btn_style(self, false); custom_minimum_size = Vector2(202, 92); tooltip_text = "%s, %s" % [u.name, hud.CLASS_NAMES[u.cls].to_lower()]
+		hud.btn(self, "", 15); hud.btn_style(self, false); custom_minimum_size = Vector2(202, 92); tooltip_text = "%s, %s" % [tr(u.name), tr(hud.CLASS_NAMES[u.cls]).to_lower()]
 		draw.connect(func():
 			var tx: Texture2D = hud.portraits.get(Camp.face(u)); var a := 0.4 if u.hurt else (1.0 if on else 0.6)
 			if tx: draw_texture_rect_region(tx, Rect2(4, 4, 76, 84), Rect2(50, 20, 200, 221), Color(1, 1, 1, a))
-			draw_string(hud.bold, Vector2(90, 32), u.nick, HORIZONTAL_ALIGNMENT_LEFT, 108, 20, Color(W.PAPER, a)); draw_string(hud.font, Vector2(90, 54), hud.CLASS_NAMES[u.cls].get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, Color(W.PAPER, a * 0.8))
-			draw_string(hud.font, Vector2(90, 76), "Herido" if u.hurt else ("Va" if on else "En la base"), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, W.RED if u.hurt else (W.GREEN if on else Color(W.PAPER, 0.5)))
+			draw_string(hud.bold, Vector2(90, 32), u.nick, HORIZONTAL_ALIGNMENT_LEFT, 108, 20, Color(W.PAPER, a)); draw_string(hud.font, Vector2(90, 54), tr(hud.CLASS_NAMES[u.cls].get_slice(" ", 0)), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, Color(W.PAPER, a * 0.8))
+			draw_string(hud.font, Vector2(90, 76), tr("Herido" if u.hurt else ("Va" if on else "En la base")), HORIZONTAL_ALIGNMENT_LEFT, 108, 15, W.RED if u.hurt else (W.GREEN if on else Color(W.PAPER, 0.5)))
 			if on: draw_rect(Rect2(0, 0, 202, 92), W.GOLD, false, 3))
 
 class MapView extends Control:
@@ -299,10 +299,10 @@ class MapView extends Control:
 		var riv := PackedVector2Array(); for i in 40: riv.append(Vector2(i * 20.5, 610 - i * 13 + sin(i * 0.55) * 34)); 
 		draw_polyline(riv, Color("5f8fa0"), 9, true); draw_polyline(riv, Color("8fb7c0"), 4, true)
 		for i in 5: draw_dashed_line(P[i], P[i + 1], Color("6b2f1e", 0.9 if i < cur else 0.35), 3, 9)
-		draw_string(f, Vector2(28, 52), "Provincia de Alto Quimbayo", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("4a3a20")); draw_string(f, Vector2(28, 76), "Cordillera Central. Territorio ficticio.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7a6338"))
+		draw_string(f, Vector2(28, 52), tr("Provincia de Alto Quimbayo"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("4a3a20")); draw_string(f, Vector2(28, 76), tr("Cordillera Central. Territorio ficticio."), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7a6338"))
 		for i in 6:
 			var ok := i < cur or done; var now := i == cur and not done; var c := Color("3f6b34") if ok else (Color("a8321e") if now else Color("8d7a52"))
 			if now: draw_arc(P[i], 22 + fmod(t * 22, 26), 0, TAU, 40, Color(c, 1 - fmod(t * 22, 26) / 26), 3, true)
 			draw_circle(P[i], 17, Color("efe4c4"), true, -1, true); draw_circle(P[i], 13, c, true, -1, true)
 			if ok: draw_polyline(PackedVector2Array([P[i] + Vector2(-6, 0), P[i] + Vector2(-1, 5), P[i] + Vector2(7, -5)]), Color.WHITE, 3, true)
-			var n: String = R.Missions.LIST[i].name if i <= cur or done else "Sin información"; draw_string(f, P[i] + Vector2(-100, 40), n, HORIZONTAL_ALIGNMENT_CENTER, 200, 19 if now else 16, Color("33260f") if i <= cur or done else Color("7a6338"))
+			var n: String = R.Missions.LIST[i].name if i <= cur or done else "Sin información"; draw_string(f, P[i] + Vector2(-100, 40), tr(n), HORIZONTAL_ALIGNMENT_CENTER, 200, 19 if now else 16, Color("33260f") if i <= cur or done else Color("7a6338"))

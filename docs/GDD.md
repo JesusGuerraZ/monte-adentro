@@ -1,6 +1,6 @@
 # Monte Adentro — Documento de diseño (GDD)
 
-Versión 0.8 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia)
+Versión 0.8 (beta) · Táctica por turnos en 3D para PC (Windows, macOS, Linux) · Godot 4.8 · Español (Colombia), inglés y portugués de Brasil
 
 > **Alcance de este documento.** Describe el juego completo, de inicio a fin. La beta incluida contiene el **Acto I completo** y todo lo marcado con **[Beta]**.
 
@@ -247,7 +247,7 @@ Cada mapa se arma con bloques hechos a mano y combinados al azar, con objetivos 
 
 Antes de mover se ve la ruta, los escudos de cobertura del destino, cuántos enemigos quedan a la vista y si quedas expuesto. En el juego completo se añaden mando, reasignación de teclas, tamaño de texto y modos para daltonismo.
 
-**Menús [Beta]:** menú principal con la finca en vivo, pausa, ayuda y opciones (calidad gráfica, dificultad, velocidad, pantalla, guía y volumen).
+**Menús [Beta]:** menú principal con la finca en vivo, pausa, ayuda y opciones (idioma, calidad gráfica, dificultad, velocidad, pantalla, guía y volumen).
 
 **Principios de interfaz [Beta]:** cada habilidad es un icono con su explicación al señalarla; el puntero dice qué pasará antes de hacer clic; liberar, evacuar y desactivar aparecen como botones sobre el propio objeto; una guía de 6 pasos acompaña la primera misión.
 
@@ -289,8 +289,9 @@ En la primera misión los enemigos no hacen críticos, salvo en Veterano.
 - `scripts/main.gd`: entrada, cámara y reproducción de esos eventos.
 - `scripts/kit.gd`: carga de recursos y shaders. `world.gd`, `rig.gd`, `builder.gd`: escenario, personajes y arquitectura.
 - `scripts/hud.gd`, `widgets.gd`, `icons.gd`, `opts.gd`, `sfx.gd`: interfaz, preferencias y sonido.
+- `assets/i18n/text.csv`: textos en los tres idiomas; la clave es el texto en español. `rules.gd` no traduce: lo hace la interfaz al mostrar.
 - `tools/`: esculpe los modelos y genera las texturas de `assets/` (`tools/build.sh`).
-- `tests/`: `run.sh` simula las 6 misiones; `camp.gd` juega 200 campañas al azar; `full.gd` juega una misión en la vista real; `cine.gd` y `look.gd` sacan capturas; `load.gd` mide la carga.
+- `tests/`: `run.sh` simula las 6 misiones; `camp.gd` juega 200 campañas al azar; `full.gd` juega una misión en la vista real; `cine.gd` y `look.gd` sacan capturas; `load.gd` mide la carga; `i18n.gd` revisa las traducciones.
 
 La separación entre reglas y vista permite balancear con miles de partidas simuladas y, más adelante, guardar y repetir misiones.
 

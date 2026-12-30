@@ -15,6 +15,10 @@ Desde el código, con Godot 4.8: `godot --path .`
 
 Clic para mover y apuntar, WASD para la cámara, Q/E para girar, 1 a 9 para habilidades, Espacio para confirmar, Esc para cancelar o pausar y F11 para pantalla completa.
 
+## Idiomas
+
+Español, inglés y portugués de Brasil. La primera vez usa el del sistema; se cambia en Opciones.
+
 ## Sobre el tema
 
 Las facciones y los personajes son ficticios. El juego nunca premia matar, y su archivo histórico cita hechos reales con sus fuentes. El diseño completo está en [docs/GDD.md](docs/GDD.md).
@@ -24,6 +28,7 @@ Las facciones y los personajes son ficticios. El juego nunca premia matar, y su 
 - `scripts/`: juego. `rules.gd` contiene las reglas, sin gráficos.
 - `tools/`: generan o adaptan los modelos, texturas y sonidos de `assets/`.
 - `tests/run.sh`: simula las seis misiones.
+- `assets/i18n/text.csv`: traducciones. Tras editarlo: `godot --headless --import` y `godot --headless -s tests/i18n.gd`.
 
 ## Créditos
 

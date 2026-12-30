@@ -163,7 +163,7 @@ func begin(cinema := false) -> void:
 ## Apertura: la cámara baja hacia el objetivo y vuelve a la escuadra.
 var skipped := false
 func _opening() -> void:
-	hud.bars(true); hud.title_card(g.m.place + "  ·  " + g.m.when, g.m.name, g.m.goal); sfx.hit("sting", -8); skipped = false
+	hud.bars(true); hud.title_card(tr(g.m.place) + "  ·  " + tr(g.m.when), g.m.name, g.m.goal); sfx.hit("sting", -8); skipped = false
 	var o := Vector3.ZERO; var h: Array = g.m.houses[0]; o = world.at(Vector2i(h[0] + h[2] / 2, h[1] + h[3] / 2)); var s0: Vector3 = rigs[0].position
 	world.fog_goal.fill(255); cut = true
 	await _path([[o + Vector3(-15, 10, 15), o + Vector3(0, 1, 0)], [o + Vector3(-7, 5.5, 13), o + Vector3(1, 1, 0)]], 3.0)
@@ -329,7 +329,7 @@ func _hover(p: Vector2i) -> void:
 	var on: Dictionary = g.unit_at(p)
 	if on and shown(on) and on.side == "gue" and on.state == "ok":
 		var me: Dictionary = g.units[sel]; hot = on.id
-		if me.side == "mil": hud.cursor([[on.name, Hud.RED], ["Clic para apuntar: %d%%" % g.hit(me, on).pct, Hud.PAPER]] if g.los(me.pos, on.pos) else [[on.name, Hud.RED], ["Sin línea de visión", Hud.PAPER]])
+		if me.side == "mil": hud.cursor([[on.name, Hud.RED], [tr("Clic para apuntar: %d%%") % g.hit(me, on).pct, Hud.PAPER]] if g.los(me.pos, on.pos) else [[on.name, Hud.RED], ["Sin línea de visión", Hud.PAPER]])
 		return
 	if not ranges.has(p): return
 	var u: Dictionary = g.units[sel]
@@ -348,7 +348,7 @@ func _hover(p: Vector2i) -> void:
 		var ts: Array = g.visible_targets(u, p).filter(func(t): return seen.has(t.id))
 		var fl := ts.filter(func(t): return g.cover(p, t.pos) == 0).size()
 		var ls := [["Correr: gasta todo" if dash else "Mover: 1 acción", c]]
-		if ts.size(): ls.append(["%d a la vista%s" % [ts.size(), ", %d sin cobertura" % fl if fl else ""], Hud.GOLD if fl else Hud.PAPER])
+		if ts.size(): ls.append([tr("%d a la vista") % ts.size() + (", " + tr("%d sin cobertura") % fl if fl else ""), Hud.GOLD if fl else Hud.PAPER])
 		if not g.concealed and ts.any(func(t): return g.cover(t.pos, p) == 0): ls.append(["Quedas expuesto", Hud.RED])
 		if g.concealed and ts.any(func(t): return g.dist(t.pos, p) <= R.DETECT): ls.append(["Te descubrirán aquí", Hud.RED])
 		hud.cursor(ls)
@@ -372,9 +372,9 @@ func _area(p: Vector2i) -> void:
 	for q in g.blast_tiles(p):
 		_fill(im, world.at(q, 0.1), T * 0.47, Color(Color("e8622f") if ok else Color("888888"), 0.42))
 		for o in snap:
-			if o.pos == q and shown(o) and o.state in ["ok", "tied"]: hits.append(o.name if o.side != "mil" else o.nick)
+			if o.pos == q and shown(o) and o.state in ["ok", "tied"]: hits.append(tr(o.name) if o.side != "mil" else o.nick)
 	im.surface_end(); area_mesh.mesh = im
-	hud.show_aim(R.ABIL[act].name, {}, ("En el área: " + (", ".join(hits) if hits.size() else "nadie")) if ok else "Fuera de alcance o sin línea de visión")
+	hud.show_aim(R.ABIL[act].name, {}, (tr("En el área: %s") % (", ".join(hits) if hits.size() else tr("nadie"))) if ok else "Fuera de alcance o sin línea de visión")
 	hud.aim_btn.disabled = not ok
 
 func click(p: Vector2i) -> void:
@@ -430,13 +430,13 @@ func _target(id: int) -> void:
 	var u: Dictionary = g.units[sel]; var t: Dictionary = g.units[id]
 	_face(u.id, t.pos); hud.aim_btn.disabled = false
 	if t.side != "gue":
-		hud.show_aim("Botiquín: " + (t.nick if t.side == "mil" else t.name), {}, "Cura %d puntos" % (7 if g.has(u, "manos") else 4) if t.state == "ok" else "Estabiliza al caído"); return
+		hud.show_aim(tr("Botiquín: %s") % (t.nick if t.side == "mil" else tr(t.name)), {}, tr("Cura %d puntos") % (7 if g.has(u, "manos") else 4) if t.state == "ok" else "Estabiliza al caído"); return
 	if act != "surrender": rigs[u.id].mode = "aim"
 	var dm: int = 3 if act == "deadeye" else 0
-	var txt := "Daño %d-%d" % [u.dmg[0] + dm, u.dmg[1] + dm]
+	var txt := tr("Daño %d-%d") % [u.dmg[0] + dm, u.dmg[1] + dm]
 	if act == "surrender": txt = "Probabilidad de que se entregue"
 	elif act == "suppress": txt = "No impacta: fija al enemigo (-40 de puntería)"
-	hud.show_aim(t.name + ("  · Flanqueado" if g.cover(u.pos, t.pos) == 0 else ""), {} if act == "suppress" else _chance(u, t), txt, g.targets(u, act).size() > 1)
+	hud.show_aim(tr(t.name) + ("  · " + tr("Flanqueado") if g.cover(u.pos, t.pos) == 0 else ""), {} if act == "suppress" else _chance(u, t), txt, g.targets(u, act).size() > 1)
 	preview = u.dmg[0] + dm if act in ["shoot", "deadeye"] else 0
 	_shoulder(rigs[u.id].position, rigs[id].position)
 
@@ -571,7 +571,7 @@ func _down(e: Dictionary) -> void:                    # cae uno de los nuestros
 	sfx.hit("sad", -7)
 	if c.size():
 		hud.bars(true); shoulder = c; cut = true; var tw := create_tween().set_ignore_time_scale(true); tw.tween_property(world.env, "adjustment_saturation", 0.25, 0.4)
-		hud.title_card("Caído. %d turnos para atenderlo" % u.bleed if e.t == "down" else "Murió en combate", u.name); await slowmo(0.4, 1.9)
+		hud.title_card(tr("Caído. %d turnos para atenderlo") % u.bleed if e.t == "down" else "Murió en combate", u.name); await slowmo(0.4, 1.9)
 		var t2 := create_tween(); t2.tween_property(world.env, "adjustment_saturation", 1.22, 0.8); hud.clear_card(); hud.bars(false); shoulder = []; pivot = r.position
 	else: hud.floater(r.position + Vector3.UP * 1.5, "¡Caído!", Hud.RED); await wait(0.9)
 
@@ -605,7 +605,7 @@ func _event(e: Dictionary) -> void:
 		"shot": await _shot(e)
 		"hurt":
 			await _hurt_event(e)
-		"down": await _down(e); _once("down%d" % e.id, "enfermera", "%s cayó. Tengo %d turnos para llegar." % [snap[e.id].nick, snap[e.id].bleed])
+		"down": await _down(e); _once("down%d" % e.id, "enfermera", tr("%s cayó. Tengo %d turnos para llegar.") % [snap[e.id].nick, snap[e.id].bleed])
 		"die":
 			sfx.hit("fall", -4)
 			if snap[e.id].side == "gue": burst(rigs[e.id].position + Vector3.UP * 0.1, 12, Color("9a8562"), 1.6, 0.5); await wait(0.55)

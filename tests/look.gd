@@ -1,10 +1,10 @@
 extends SceneTree
-## Capturas de una misión: godot -s tests/look.gd -- <carpeta> <misión>
+## Capturas de una misión: godot -s tests/look.gd -- <carpeta> <misión> [idioma 0-2]
 const Camp = preload("res://scripts/camp.gd")
 const Opts = preload("res://scripts/opts.gd")
 var m
 func _initialize() -> void:
-	Camp.path = "user://prueba_look%s.json" % OS.get_cmdline_user_args()[1]; Opts.path = "user://prueba.cfg"; Camp.fresh(); Camp.d.mission = int(OS.get_cmdline_user_args()[1]); Camp.save()
+	Camp.path = "user://prueba_look%s.json" % OS.get_cmdline_user_args()[1]; Opts.path = "user://prueba.cfg"; Opts.save("idioma", int(OS.get_cmdline_user_args()[2]) if OS.get_cmdline_user_args().size() > 2 else -1); Camp.fresh(); Camp.d.mission = int(OS.get_cmdline_user_args()[1]); Camp.save()
 	m = load("res://main.tscn").instantiate(); root.add_child(m); run()
 func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw

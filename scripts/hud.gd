@@ -141,7 +141,7 @@ func _ready() -> void:
 	bar_t.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); bar_b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); fader.modulate.a = 0; card.draw.connect(_draw_card)
 	root.move_child(vig, 0); ui = CampUI.new(self); root.add_child(ui)
 	game.add_child(strip); strip.draw.connect(_draw_strip)
-	loading = ColorRect.new(); loading.color = INK; loading.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(loading); var l := Label.new(); var fact: Array = Story.MEMORIA[1 + randi() % (Story.unlocked(Camp.d) - 1)]; l.text = "%s\n\n%s\n" % [fact[0], fact[1]]; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size", 25); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.set_anchors_preset(Control.PRESET_CENTER); l.offset_left = -430; l.offset_right = 430; l.offset_top = -110; loading.add_child(l)
+	loading = ColorRect.new(); loading.color = INK; loading.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(loading); var l := Label.new(); var fact: Array = Story.MEMORIA[1 + randi() % (Story.unlocked(Camp.d) - 1)]; l.text = "%s\n\n%s\n" % [tr(fact[0]), tr(fact[1])]; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size", 25); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.set_anchors_preset(Control.PRESET_CENTER); l.offset_left = -430; l.offset_right = 430; l.offset_top = -110; loading.add_child(l)
 
 # ---------- menús ----------
 func _backdrop(solid := false) -> Control:
@@ -213,17 +213,18 @@ func close_panel() -> void:
 
 func show_panel(kind: String) -> void:
 	close_panel()
-	var p := PanelContainer.new(); panel = p; p.process_mode = Node.PROCESS_MODE_ALWAYS; p.add_theme_stylebox_override("panel", style(Color(INK, 0.95), GOLD, 4, 30)); p.set_anchors_preset(Control.PRESET_CENTER_RIGHT); p.offset_left = -760; p.offset_right = -90; p.offset_top = -372; p.offset_bottom = 372; root.add_child(p)
+	var p := PanelContainer.new(); panel = p; p.process_mode = Node.PROCESS_MODE_ALWAYS; p.add_theme_stylebox_override("panel", style(Color(INK, 0.95), GOLD, 4, 30)); p.set_anchors_preset(Control.PRESET_CENTER_RIGHT); p.offset_left = -760; p.offset_right = -90; p.offset_top = -372; p.offset_bottom = 372; p.grow_vertical = Control.GROW_DIRECTION_BOTH; root.add_child(p)
 	p.modulate.a = 0; var tw := create_tween(); tw.tween_property(p, "modulate:a", 1.0, 0.2); tw.parallel().tween_property(p, "position:x", p.position.x, 0.25).from(p.position.x + 70).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); p.add_child(v); var t := Label.new(); t.add_theme_font_override("font", bold); t.add_theme_font_size_override("font_size", 38); t.text = {"opciones": "Opciones", "ayuda": "Cómo se juega", "sueltas": "Misiones sueltas", "nueva": "¿Empezar de nuevo?", "creditos": "Créditos"}[kind]; v.add_child(t)
 	if kind == "nueva":
 		var r := rich(20, 560); r.text = "Tu campaña guardada se reemplazará por una nueva."; v.add_child(r); var y := btn(Button.new(), "Empezar una campaña nueva", 20); y.custom_minimum_size.y = 56; y.pressed.connect(func(): main.new_campaign()); v.add_child(y)
 	elif kind == "creditos":
-		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc); var r := rich(16, 590); sc.add_child(r); r.text = CREDITS
+		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc); var r := rich(16, 590); sc.add_child(r); r.text = "\n\n".join(Array(CREDITS.split("\n\n")).map(func(q): return tr(q)))
 	elif kind == "sueltas":
 		var r := rich(17, 560); r.text = "Juega cualquier misión sin afectar tu campaña."; v.add_child(r)
-		for i in R.Missions.LIST.size(): var m: Dictionary = R.Missions.LIST[i]; var y := btn(Button.new(), "%d.  %s\n%s" % [i + 1, m.name, m.goal], 16); y.alignment = HORIZONTAL_ALIGNMENT_LEFT; y.custom_minimum_size.y = 62; y.pressed.connect(func(): Camp.single = i; main.go("deploy")); v.add_child(y)
+		for i in R.Missions.LIST.size(): var m: Dictionary = R.Missions.LIST[i]; var y := btn(Button.new(), "%d.  %s\n%s" % [i + 1, tr(m.name), tr(m.goal)], 16); y.alignment = HORIZONTAL_ALIGNMENT_LEFT; y.custom_minimum_size.y = 62; y.pressed.connect(func(): Camp.single = i; main.go("deploy")); v.add_child(y)
 	elif kind == "opciones":
+		_choice(v, "Idioma", "idioma", ["Español", "English", "Português"], func(_i): Opts.language(); if main.started: main._sync())
 		_choice(v, "Calidad gráfica", "calidad", ["Baja", "Media", "Alta"], func(i): Opts.save("auto", false); main.world.quality(i))
 		_choice(v, "Dificultad (próxima misión)", "dificultad", ["Recluta", "Soldado", "Veterano"], func(_i): pass)
 		_choice(v, "Velocidad de las animaciones", "velocidad", ["Cine", "Normal", "Rápida"], func(_i): pass)
@@ -233,7 +234,7 @@ func show_panel(kind: String) -> void:
 		var l := Label.new(); l.text = "Volumen"; v.add_child(l); var s := HSlider.new(); s.max_value = 1; s.step = 0.05; s.value = Opts.v.volumen; s.custom_minimum_size.y = 26; s.value_changed.connect(func(x): Opts.save("volumen", x); main.volume(x); main.sfx.hit("ui")); v.add_child(s)
 	else:
 		for q in [["move", "Moverse", "Clic en el suelo. Azul: 1 acción. Amarillo: todas."], ["hunker", "Cubrirse", "Un escudo lleno resta 40 a la puntería enemiga; medio, 20. Si te rodean, no sirve."], ["shoot", "Disparar", "Clic en el enemigo. Dispararle por un lado sin cobertura casi siempre da crítico."], ["overwatch", "Vigilancia", "El soldado espera y dispara al primero que se mueva."], ["surrender", "Intimar rendición", "Funciona mejor si está herido, rodeado o solo. Vale más que abatirlo."], ["disarm", "Minas", "Trueno las ve a 4 casillas. Los demás, solo cuando ya están al lado."], ["evac", "Salir", "Lleva a los rehenes a la H y pulsa Evacuar."]]:
-			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); var ic := Control.new(); ic.custom_minimum_size = Vector2(40, 40); ic.draw.connect(func(): W.Icons.glyph(ic, q[0], Rect2(3, 3, 34, 34), GOLD, 2.4)); h.add_child(ic); var r := rich(17, 530); r.text = "[b]%s[/b]\n[color=#cfc7ae]%s[/color]" % [q[1], q[2]]; h.add_child(r); v.add_child(h)
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); var ic := Control.new(); ic.custom_minimum_size = Vector2(40, 40); ic.draw.connect(func(): W.Icons.glyph(ic, q[0], Rect2(3, 3, 34, 34), GOLD, 2.4)); h.add_child(ic); var r := rich(17, 530); r.text = "[b]%s[/b]\n[color=#cfc7ae]%s[/color]" % [tr(q[1]), tr(q[2])]; h.add_child(r); v.add_child(h)
 		var c := rich(15, 580); c.text = "[color=#a9a288]Cámara: WASD, Q/E para girar, rueda para acercar.   Tab: otro soldado.   1-9: habilidades.[/color]"; v.add_child(c)
 	var b := btn(Button.new(), "Listo", 19, true); b.custom_minimum_size = Vector2(150, 46); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.pressed.connect(func(): close_panel()); v.add_child(b)
 
@@ -241,7 +242,7 @@ func _choice(v: Control, label: String, key: String, names: Array, f: Callable) 
 	var l := Label.new(); l.text = label; v.add_child(l); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h); var bs := []
 	for i in names.size():
 		var b := btn(Button.new(), names[i], 17); b.custom_minimum_size = Vector2(126, 42); h.add_child(b); bs.append(b)
-		b.pressed.connect(func(): Opts.save(key, i if key in ["calidad", "dificultad", "velocidad", "cine"] else i == 1); f.call(i); main.sfx.hit("ui"); for k in bs.size(): _lit(bs[k], k == i))
+		b.pressed.connect(func(): Opts.save(key, i if key in ["calidad", "dificultad", "velocidad", "cine", "idioma"] else i == 1); f.call(i); main.sfx.hit("ui"); for k in bs.size(): _lit(bs[k], k == i))
 	for k in bs.size(): _lit(bs[k], k == int(Opts.v[key]))
 func _lit(b: Button, on: bool) -> void: btn_style(b, on)
 func btn_style(b: Button, on: bool) -> void:
@@ -262,7 +263,7 @@ func bars(on: bool) -> void:
 func fade(a: float, t := 0.35) -> void: var tw := create_tween().set_ignore_time_scale(true); tw.tween_property(fader, "modulate:a", a, t); await tw.finished
 func pain(k: float) -> void: vig_a = maxf(vig_a, minf(k, 0.8))
 func clear_card() -> void: card_v = {}; card.queue_redraw()
-func title_card(a: String, b: String, c := "") -> void: card_v = {"a": a, "b": b, "c": c, "t": 0.0}
+func title_card(a: String, b: String, c := "") -> void: card_v = {"a": tr(a), "b": tr(b), "c": tr(c), "t": 0.0}
 func _draw_card() -> void:
 	if card_v.is_empty(): return
 	var t: float = card_v.t; var k := 1 - pow(1 - clampf(t * 2.2, 0, 1), 3); var o := k * clampf((4.6 - t) * 2.0, 0, 1); var p := Vector2(96 + (1 - k) * -50, card.size.y - 236)
@@ -270,9 +271,11 @@ func _draw_card() -> void:
 	for q in [[font, Vector2(0, -44), card_v.a, 20, GOLD], [bold, Vector2(0, 14), card_v.b, 58, PAPER], [font, Vector2(0, 50), card_v.c, 23, PAPER]]: card.draw_string_outline(q[0], p + q[1], q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3], 8, Color(INK, o * 0.8)); card.draw_string(q[0], p + q[1], q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3], Color(q[4], o))
 
 # ---------- avisos ----------
-func say(id, who: String, txt: String) -> void: radio_q.append([id, who, txt])
-func flash(txt: String, c := PAPER) -> void: strip_txt = txt; strip_c = c; strip_t = 0.0
-func floater(pos: Vector3, txt: String, c := PAPER) -> void: floats.append({"p": pos + Vector3(randf_range(-0.15, 0.15), 0, 0), "x": txt, "c": c, "t": 0.0})
+## Las reglas entregan "Frase: 3" con el número puesto; en el CSV la frase lleva %d.
+static func trn(s: String) -> String: var p := s.split(": "); return TranslationServer.translate(p[0] + ": %d") % int(p[1]) if p.size() == 2 and p[1].is_valid_int() else String(TranslationServer.translate(s))
+func say(id, who: String, txt: String) -> void: radio_q.append([id, tr(who), tr(txt)])
+func flash(txt: String, c := PAPER) -> void: strip_txt = tr(txt); strip_c = c; strip_t = 0.0
+func floater(pos: Vector3, txt: String, c := PAPER) -> void: floats.append({"p": pos + Vector3(randf_range(-0.15, 0.15), 0, 0), "x": trn(txt), "c": c, "t": 0.0})
 func guide(ev: String) -> void:
 	if guide_i < gsteps.size() and Opts.v.guia:
 		var k: int = -1
@@ -280,7 +283,7 @@ func guide(ev: String) -> void:
 		if k == guide_i or (k > guide_i and ev in ["shoot", "turn", "free"]): guide_i = k + 1; main.sfx.hit("good", -14); guide_box.modulate = Color(1.6, 1.6, 1.6); create_tween().tween_property(guide_box, "modulate", Color.WHITE, 0.5)
 
 func cursor(lines: Array) -> void:                  # [[texto, color], ...] junto al puntero
-	tip.set_meta("l", lines)
+	tip.set_meta("l", lines.map(func(l): return [tr(l[0]), l[1]]))
 
 func _process(dt: float) -> void:
 	clock += dt; vig_a = move_toward(vig_a, danger * (0.28 + 0.1 * sin(clock * 5)), dt * 0.9); vig.material.set_shader_parameter("a", vig_a)
@@ -294,7 +297,7 @@ func _process(dt: float) -> void:
 	if radio_t <= 0 and radio_q.size() and screen == null:
 		var q = radio_q.pop_front(); radio_pic.texture = portraits.get(q[0]); radio_txt.text = "[color=#f0b32e][b]%s[/b][/color]\n%s" % [q[1], q[2]]; radio_txt.visible_ratio = 0; radio.visible = true; radio_t = 2.4 + q[2].length() * 0.04; radio.modulate.a = 0; create_tween().tween_property(radio, "modulate:a", 1.0, 0.2); main.sfx.hit("ui", -8, 0.6)
 	guide_box.visible = Opts.v.guia and guide_i < gsteps.size()
-	if guide_box.visible: guide_txt.text = "[color=#9cc75c]Guía %d de %d[/color]\n[b]%s[/b]\n%s" % [guide_i + 1, gsteps.size(), gsteps[guide_i][1], gsteps[guide_i][2]]
+	if guide_box.visible: guide_txt.text = "[color=#9cc75c]%s[/color]\n[b]%s[/b]\n%s" % [tr("Guía %d de %d") % [guide_i + 1, gsteps.size()], tr(gsteps[guide_i][1]), tr(gsteps[guide_i][2])]
 	end_btn.modulate = Color.WHITE.lerp(Color(1.5, 1.3, 0.8), 0.5 + 0.5 * sin(clock * 5)) if end_btn.has_meta("hot") and end_btn.get_meta("hot") else Color.WHITE
 	# explicación de la habilidad señalada
 	var hot = null
@@ -302,7 +305,7 @@ func _process(dt: float) -> void:
 	card_tip.visible = hot != null and main.act == ""
 	if card_tip.visible:
 		var d: Dictionary = R.ABIL[hot.id]; var why: String = hot.get_meta("why"); var n: int = main.g.cost(main.g.units[main.sel], hot.id) if main.sel >= 0 else d.cost; var c: String = ["Gratis", "1 acción", "2 acciones"][n]
-		card_tip_txt.text = "[b]%s[/b]   [color=#f0b32e]%s[/color]\n%s%s" % [d.name, c, d.desc, "\n[color=#e2573a]%s[/color]" % why if why else ""]; card_tip.reset_size(); card_tip.position = Vector2(hot.global_position.x + 33 - card_tip.size.x / 2, bar.global_position.y - card_tip.size.y - 14)
+		card_tip_txt.text = "[b]%s[/b]   [color=#f0b32e]%s[/color]\n%s%s" % [tr(d.name), tr(c), tr(d.desc), "\n[color=#e2573a]%s[/color]" % trn(why) if why else ""]; card_tip.reset_size(); card_tip.position = Vector2(hot.global_position.x + 33 - card_tip.size.x / 2, bar.global_position.y - card_tip.size.y - 14)
 	_context()
 
 func _context() -> void:                            # botones flotantes sobre el objeto
@@ -347,11 +350,11 @@ func _draw_over() -> void:
 		if u.id == main.sel: var by := p.y - 13 + sin(clock * 5) * 3; over.draw_colored_polygon(PackedVector2Array([Vector2(p.x - 9, by - 11), Vector2(p.x + 9, by - 11), Vector2(p.x, by)]), GOLD)
 		var tag := ""
 		if u.state == "tied": tag = "Rehén"
-		elif u.state == "down": tag = "%d turnos" % u.bleed if u.bleed > 0 else "Estable"
+		elif u.state == "down": tag = tr("%d turnos") % u.bleed if u.bleed > 0 else "Estable"
 		elif u.supp_by >= 0: tag = "Suprimido"
 		elif u.ow: tag = "Vigila"
 		elif u.side == "gue" and not u.active: tag = "Sin alertar"
-		if tag: _text(Vector2(p.x, p.y + 23), tag, 13, Color(PAPER, 0.9))
+		if tag: _text(Vector2(p.x, p.y + 23), tr(tag), 13, Color(PAPER, 0.9))
 		if u.side != "civ" and u.state == "ok" and (hot or not meta_hid()): _shield(Vector2(x - 14, p.y + 1), main.cover_icon(u), c)
 	for f in floats:
 		var w: Vector3 = f.p + Vector3.UP * (0.9 * (1 - pow(1 - minf(1, f.t), 3))); if cam.is_position_behind(w): continue
@@ -383,13 +386,13 @@ func build_cards(units: Array) -> void:
 
 func refresh(g, snap: Array, meta: Dictionary, sel: int, idle: bool) -> void:
 	for id in card_nodes: var c: Control = card_nodes[id]; var u: Dictionary = snap[id]; c.u = u; c.on = id == sel; c.mine = meta.side == "mil"; c.visible = u.state != "tied" and (u.side == "mil" or u.state in ["ok", "evac"])
-	goal.text = "[b]%s[/b]" % g.m.name
-	for q in g.goals(): var ok: bool = q[2] > 0 and q[1] >= q[2]; goal.text += "\n[color=%s]%s  %s%s[/color]" % ["#9cc75c" if ok else "#f1e9d2", "✓" if ok else "›", q[0], "  %d/%d" % [q[1], q[2]] if q[2] else ""]
-	if meta.hid: goal.text += "\n[color=#7fcbe8]Ocultos: tu primer disparo será emboscada[/color]"
-	if meta.reinf > 0: goal.text += "\n[color=#e2573a][b]Refuerzos enemigos en %d turno(s)[/b][/color]" % maxi(1, meta.reinf - meta.turn + 1)
-	info.text = "Turno  [b]%d[/b]\nLegitimidad  [b][color=%s]%d[/color][/b]" % [meta.turn, "#9cc75c" if meta.legit >= 50 else "#e2573a", meta.legit]
+	goal.text = "[b]%s[/b]" % tr(g.m.name)
+	for q in g.goals(): var ok: bool = q[2] > 0 and q[1] >= q[2]; goal.text += "\n[color=%s]%s  %s%s[/color]" % ["#9cc75c" if ok else "#f1e9d2", "✓" if ok else "›", trn(q[0]), "  %d/%d" % [q[1], q[2]] if q[2] else ""]
+	if meta.hid: goal.text += "\n[color=#7fcbe8]%s[/color]" % tr("Ocultos: tu primer disparo será emboscada")
+	if meta.reinf > 0: goal.text += "\n[color=#e2573a][b]%s[/b][/color]" % (tr("Refuerzos enemigos en %d turno(s)") % maxi(1, meta.reinf - meta.turn + 1))
+	info.text = "%s  [b]%d[/b]\n%s  [b][color=%s]%d[/color][/b]" % [tr("Turno"), meta.turn, tr("Legitimidad"), "#9cc75c" if meta.legit >= 50 else "#e2573a", meta.legit]
 	var left := snap.filter(func(u): return u.side == "mil" and u.state == "ok" and u.ap > 0).size()
-	end_btn.disabled = not idle; end_btn.text = "Terminar turno" + ("\n%d con acciones" % left if left and idle else ""); end_btn.add_theme_font_size_override("font_size", 17); end_btn.set_meta("hot", idle and left == 0)
+	end_btn.disabled = not idle; end_btn.text = tr("Terminar turno") + ("\n" + tr("%d con acciones") % left if left and idle else ""); end_btn.add_theme_font_size_override("font_size", 17); end_btn.set_meta("hot", idle and left == 0)
 	bar.modulate.a = 1.0 if idle else 0.35; enemies.visible = idle
 	if sel < 0 or not idle: return
 	var u: Dictionary = g.units[sel]; var ab: Array = g.abilities(u); var sig := str(sel) + str(ab)
@@ -407,9 +410,9 @@ func refresh(g, snap: Array, meta: Dictionary, sel: int, idle: bool) -> void:
 		b.mouse_entered.connect(func(): main.hot = t.id); b.mouse_exited.connect(func(): if main.hot == t.id: main.hot = -1); b.pressed.connect(func(): main.aim_at(t.id)); enemies.add_child(b)
 
 func show_aim(title: String, h: Dictionary, dmg: String, many := false) -> void:
-	var was := aim_box.visible; aim_box.visible = true; aim_title.text = "[b]%s[/b]" % title; dial.visible = h.size() > 0; arrows.visible = many
+	var was := aim_box.visible; aim_box.visible = true; aim_title.text = "[b]%s[/b]" % tr(title); dial.visible = h.size() > 0; arrows.visible = many
 	if h: dial.goal = h.pct; dial.cgoal = h.crit; if not was: dial.val = 0; dial.crit = 0
-	var s := ("[b]%s[/b]" % dmg) + ("     [color=#f0b32e]Crítico %d%%[/color]" % h.crit if h and h.crit > 0 else "") + "\n"
-	if h: for p in h.parts: s += "\n[color=%s][b]%+d[/b][/color]   %s" % ["#9cc75c" if p[1] >= 0 else "#e2573a", p[1], p[0]]
+	var s := ("[b]%s[/b]" % tr(dmg)) + ("     [color=#f0b32e]%s[/color]" % (tr("Crítico %d%%") % h.crit) if h and h.crit > 0 else "") + "\n"
+	if h: for p in h.parts: s += "\n[color=%s][b]%+d[/b][/color]   %s" % ["#9cc75c" if p[1] >= 0 else "#e2573a", p[1], tr(p[0])]
 	aim_txt.text = s; aim_box.reset_size()
 	if not was: aim_box.offset_left = -326; aim_box.offset_right = -24; aim_box.modulate.a = 0; create_tween().tween_property(aim_box, "modulate:a", 1.0, 0.15)

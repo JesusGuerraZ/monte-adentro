@@ -43,7 +43,7 @@ func run() -> void:
 			if not is_instance_valid(old) or current_scene != old or old.hud.ui.get_child_count() and k == 5 and Camp.d.done and i > 200: break
 			var ui = old.hud.ui
 			if ui.has_meta("wait"): ui.set_meta("skip", true); ui.next.emit()
-			elif Camp.d.choice >= 0: for b in ui.find_children("*", "Button", true, false): if b.text.contains("legitimidad"): b.pressed.emit(); break
+			elif Camp.d.choice >= 0: for b in ui.find_children("*", "Button", true, false): if "\n" in b.text: b.pressed.emit(); break
 		ok(Camp.d.choice == -1, "decisión sin resolver")
 		if k < 5: await scene(); ok(m.g.idx == k + 1, "no cargó la misión siguiente"); print("campamento OK")
 		else: ok(Camp.d.done, "sin final"); await create_timer(1.0).timeout; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0] + "/final_acto.png")

@@ -35,17 +35,18 @@ static func choice(d: Dictionary) -> Dictionary:
 	if d.choice == 4 and not d.flags.has("libros"): c.txt = "El contador no puede hablar, pero en su maleta hay recibos con la firma de Arango. ¿Qué hacemos con ellos?"
 	return c
 
+static func _t(s: String) -> String: return TranslationServer.translate(s)
 static func ending(d: Dictionary) -> Array:
 	var out := []; var f: Dictionary = d.flags
 	if f.has("denuncia"): out.append("Los libros llegaron a un juez y a dos periódicos el mismo día. El coronel Arango pidió la baja antes de que lo llamaran a declarar.")
 	else: out.append("El coronel Arango guardó los libros en su caja fuerte y ascendió a fin de año. Usted sabe lo que dicen.")
 	if f.has("firmo"): out.append("Las madres de los dos muchachos recorrieron los batallones con sus fotos. La enfermera Mosquera les contó la verdad. Su firma está en el expediente.")
 	elif f.has("constancia"): out.append("Los dos muchachos fueron enterrados con su nombre. La constancia que usted escribió es la primera hoja del expediente.")
-	out.append("Hermides y los suyos dejaron las armas en la escuela de El Yarumo." + (" Desde la cárcel, Tizón pidió a su gente que hiciera lo mismo." if f.has("tizon") else ""))
+	out.append(_t("Hermides y los suyos dejaron las armas en la escuela de El Yarumo.") + (" " + _t("Desde la cárcel, Tizón pidió a su gente que hiciera lo mismo.") if f.has("tizon") else ""))
 	if d.legit >= 70: out.append("En la vereda ya no apagan la luz cuando pasa la patrulla. Alguien dejó café en la puerta de la base.")
 	elif d.legit < 30: out.append("El mapa dice que Alto Quimbayo está bajo control. En los pueblos, las puertas se cierran cuando ustedes llegan.")
 	else: out.append("La gente todavía mira de lejos. Pero mira.")
-	if d.lost.size(): out.append("No volvieron: " + ", ".join(d.lost) + ".")
+	if d.lost.size(): out.append(_t("No volvieron: %s.") % ", ".join(d.lost.map(_t)))
 	return out
 static func ending_name(d: Dictionary) -> String:
 	if d.legit < 30: return "Tierra arrasada"

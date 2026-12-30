@@ -67,20 +67,20 @@ static func _recruit(c: String, names: Array, nicks: Array) -> void:
 	if u.look.head == 4: u.look.head = 0
 	d.roster.append(u)
 
-## Aplica una victoria. Devuelve líneas para la pantalla de resultados.
+## Aplica una victoria. Devuelve líneas para la pantalla de resultados: [frase, datos...].
 static func finish(g) -> Array:
 	var out := []
 	if single >= 0: return out
 	d.legit = g.legit; var cap: int = g.units.filter(func(u): return u.state == "captured").size(); var civ: int = g.units.filter(func(u): return u.side == "civ" and (u.state == "evac" or u.npc and u.state == "ok")).size()
-	d.captured += cap; d.saved += civ; d.turns += g.turn; var gain: int = 30 + cap * 5 + civ * 5; d.sup += gain; out.append("+%d suministros" % gain)
+	d.captured += cap; d.saved += civ; d.turns += g.turn; var gain: int = 30 + cap * 5 + civ * 5; d.sup += gain; out.append(["+%s suministros", gain])
 	for u in d.roster: u.hurt = maxi(0, u.hurt - 1)
 	for q in g.units:
 		if q.side != "mil": continue
 		var u := by(q.uid)
-		if q.state == "dead": d.lost.append(q.name); d.roster.erase(u); out.append("%s murió en combate" % q.name); continue
+		if q.state == "dead": d.lost.append(q.name); d.roster.erase(u); out.append(["%s murió en combate", q.name]); continue
 		var t := tier(u); u.xp += 2 + q.caps
-		if tier(u) > t: out.append("%s asciende a %s" % [q.nick, RANKS[tier(u)]])
-		if (q.state == "down" or q.hp * 2 <= q.max) and not d.upg.has("evacuacion"): u.hurt = 1; out.append("%s queda en la enfermería una misión" % q.nick)
+		if tier(u) > t: out.append(["%s asciende a %s", q.nick, RANKS[tier(u)]])
+		if (q.state == "down" or q.hp * 2 <= q.max) and not d.upg.has("evacuacion"): u.hurt = 1; out.append(["%s queda en la enfermería una misión", q.nick])
 	if g.units.any(func(u): return u.cls == "comandante" and u.state == "captured"): d.flags["tizon"] = true
 	if g.units.any(func(u): return u.cls == "contador" and not u.grave): d.flags["libros"] = true
 	if g.units.any(func(u): return u.cls == "capataz" and u.state == "captured"): d.flags["capataz"] = true

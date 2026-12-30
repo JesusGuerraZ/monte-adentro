@@ -16,7 +16,7 @@ const NAMES := {"hcol": ["Negro", "Castaño oscuro", "Castaño", "Claro", "Canos
 
 static func count(l: Dictionary, k: String) -> int: return {"face": 6, "tone": TONES.size(), "hair": HAIR[l.sex].size()}.get(k, NAMES.get(k, []).size())
 static func shown(l: Dictionary, k: String) -> String:
-	if k in ["face", "tone"]: return "%d de %d" % [l[k] + 1, count(l, k)]
+	if k in ["face", "tone"]: return TranslationServer.translate("%d de %d") % [l[k] + 1, count(l, k)]
 	return HAIR_N[HAIR[l.sex][l.hair]] if k == "hair" else NAMES[k][l[k]]
 static func shown_at(l: Dictionary, k: String, i: int) -> String: var c := l.duplicate(); c[k] = i; return shown(c, k)
 static func usable(l: Dictionary, k: String) -> bool: return not (k == "beard" and l.sex == "f")
